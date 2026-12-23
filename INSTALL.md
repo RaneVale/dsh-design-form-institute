@@ -4,7 +4,7 @@
 
 - 已安装 DSH CLI（`dsh`）与 Node.js ≥ 18；
 - 已有一个可启动的 profile（默认 `web`、`headless`，或自建 `demo`）；
-- **DSH 版本：`>=0.3.0-rc.1`（即 0.3.0 及以上，含 0.3.0-rc.1 预发布版，无上限）**。插件 `version: 3.0.2` 是插件自身版本；`engines.dsh` 只声明兼容下限，按最新版 DSH 规范设计且向下兼容 0.3.0-rc.1。安装后在插件管理 / 设置页显示中文名 **「造形研究院」**（由 `locale/zh.json` 的 `meta.title` 提供；英文界面显示 `dsh-Design Form Institute`）。
+- **DSH 版本：`>=0.3.0-rc.1`（即 0.3.0 及以上，含 0.3.0-rc.1 预发布版，无上限）**。插件 `version: 3.0.3` 是插件自身版本；`engines.dsh` 只声明兼容下限，按最新版 DSH 规范设计且向下兼容 0.3.0-rc.1。安装后在插件管理 / 设置页显示中文名 **「造形研究院」**（由 `locale/zh.json` 的 `meta.title` 提供；英文界面显示 `dsh-Design Form Institute`）。
 
 查看现有 profile 与配置层：
 
@@ -56,8 +56,8 @@ dsh --profile web
 ## 方式三：tarball 离线安装
 
 ```sh
-npm pack                                         # 生成 dsh-design-form-institute-3.0.2.tgz
-dsh plugin --profile web add ./dsh-design-form-institute-3.0.2.tgz
+npm pack                                         # 生成 dsh-design-form-institute-3.0.3.tgz
+dsh plugin --profile web add ./dsh-design-form-institute-3.0.3.tgz
 ```
 
 ## 方式四：DSH Desktop 的 `desktop` profile

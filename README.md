@@ -1,12 +1,12 @@
 # 造形研究院（dsh-Design Form Institute）
 
-**造形研究院（dsh-Design Form Institute）· 产品设计全流程插件 for DeepSeek Harness（DSH）** — 按《产品设计全流程插件 — 开发要求文档 v1.1》实现。
+**造形研究院（dsh-Design Form Institute）· 产品设计全流程插件 for DeepSeek Harness（DSH）** — 覆盖 S0–S9 全阶段、三道门与双门盲评的自动化设计工作流。
 
 项目发起人只需输入「项目名 + 产品形态 + 意向」，工作流自动完成 **项目审视 → 风格定位 → 方向发散 → 效果图 → 内部双门盲评 → 自动返工 → 方案评审 → 修改定稿 → 交付归档**（S0–S9），发起人仅在 **门 A / 门 B / 门 C** 介入。
 
 > **纯 ESM JavaScript · 零构建步骤 · 零第三方运行时依赖** — 从 GitHub 直接安装无需 `allowBuilds` 授权。
 
-**插件版本：`3.0.2`** · **DSH 兼容性：`>=0.3.0-rc.1`（0.3.0 及以上全部版本）** · **显示名称：造形研究院（中文界面）/ dsh-Design Form Institute（英文界面）**
+**插件版本：`3.0.3`** · **DSH 兼容性：`>=0.3.0-rc.1`（0.3.0 及以上全部版本）** · **显示名称：造形研究院（中文界面）/ dsh-Design Form Institute（英文界面）**
 
 ---
 
@@ -29,7 +29,7 @@ DSH 0.3.0 起，插件管理 / 设置页读取 bundle 导出的本地化元数�
 
 | 字段 | 取值 | 说明 |
 |---|---|---|
-| `version` | `3.0.2` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
+| `version` | `3.0.3` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
 | `engines.dsh` | `>=0.3.0-rc.1` | DSH 运行时版本下限；无上限，新版 DSH 自动兼容 |
 | `engines.node` | `>=18` | Node.js 最低版本 |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 不声明 | 避免与 `engines.dsh` 形成双重约束 |
@@ -180,7 +180,7 @@ dsh plugin --profile web add github:RaneVale/dsh-design-form-institute
 ├── subagents/                8 个角色定义（含盲评边界与模型路由）
 ├── schemas/                  12 个 JSON Schema（§10.3 实现契约）
 ├── presets/                  可选能力检查片段
-├── docs/                     原始需求文档、架构与验收映射
+├── docs/                     架构说明与验收映射
 ├── examples/                 样例项目
 └── tests/                    单元测试与模拟宿主加载测试
 ```

@@ -24,7 +24,7 @@
 
 | 字段 | 作用 | 本插件取值 |
 |---|---|---|
-| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `3.0.2` |
+| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `3.0.3` |
 | `engines.dsh` | 声明支持的 DSH 运行时 SemVer 范围；不满足时安装/启动拒绝或跳过整层 | `>=0.3.0-rc.1`（0.3.0 及以上，无上限） |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 未声明 `engines.dsh` 时才由 DSH 逐项校验；此处不重复约束 | **不声明** |
 | `engines.node` | Node.js 最低版本 | `>=18` |
@@ -34,6 +34,12 @@
 本版本起放弃 `0.2.2` 支持，按 DSH `0.3.0` 的展示元数据规范（`locale/en.json` 锚点 + `locale/zh.json` 中文名 + `icon.svg`）提供中文显示名；不 import `@deepseek-ai/dsh*` 内部实现，不设 `engines.dsh` 上限，因此 DSH 升级不会锁死本插件。
 
 ---
+
+## 3.0.3
+
+- **清理内部开发参考文档**：移除随包附带的内部需求规格副本，并清理 README 与历史条目中的对应引用说明；交付包仅保留使用、架构与验收文档。
+- 插件功能、S0–S9 流程、中文显示名「造形研究院」、安装来源 `github:RaneVale/dsh-design-form-institute` 与 dshmarket 更新链路均保持不变。
+- 按版本递增规则，本次为随包文档清理的小变动：`3.0.2` → `3.0.3`。
 
 ## 3.0.2
 
@@ -95,7 +101,7 @@
 
 ## 1.0.0
 
-- 按《产品设计全流程插件 — 开发要求文档 v1.1》实现 S0–S9 全流程、门 A/B/C、双门盲评、自动返工与定稿归档。
+- 实现 S0–S9 全流程、门 A/B/C、双门盲评、自动返工与定稿归档。
 - 16 个 `pd_*` 确定性工具、11 个 `SKILL.md`、4 段工作流脚本、8 个子代理角色、12 个 JSON Schema。
 - 纯 ESM JavaScript、零构建步骤、零第三方运行时依赖，支持 `dsh plugin add github:...` 直接安装。
 - `package.json` / 系统提示词首行显示插件版本 `1.0.0`。
