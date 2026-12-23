@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Leonghuaping/dsh-design-form-institute/schemas/direction.schema.json",
+  "$id": "https://github.com/RaneVale/dsh-design-form-institute/schemas/direction.schema.json",
   "title": "Direction",
   "type": "object",
   "required": ["id", "line", "positioning", "axes", "strengths"],

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Leonghuaping/dsh-design-form-institute/schemas/gate-decision.schema.json",
+  "$id": "https://github.com/RaneVale/dsh-design-form-institute/schemas/gate-decision.schema.json",
   "title": "GateDecision",
   "type": "object",
   "required": ["gate", "signer", "decision", "at"],

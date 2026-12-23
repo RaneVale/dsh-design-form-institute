@@ -24,4 +24,4 @@
 - `npm test`：确定性规则 + 模拟 Cordis 宿主加载测试；
 - `npm pack --dry-run`：确认打包内容包含全部运行时资源；
 - `dsh plugin --profile <name> add ./dsh-design-form-institute`：本人本地安装；
-- `dsh plugin --profile <name> add github:Leonghuaping/dsh-design-form-institute`：他人从 GitHub 直接安装（无需 allowBuilds）。
+- `dsh plugin --profile <name> add github:RaneVale/dsh-design-form-institute`：他人从 GitHub 直接安装（无需 allowBuilds）。

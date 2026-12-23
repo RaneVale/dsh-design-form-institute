@@ -1,7 +1,7 @@
 # 造形研究院（dsh-Design Form Institute）— dsh-design-form-institute bundle patch
 #
 # 安装（推荐，手动安装后可在 dshmarket「已安装」页一键更新）：
-#   dsh plugin --profile web add github:Leonghuaping/dsh-design-form-institute
+#   dsh plugin --profile web add github:RaneVale/dsh-design-form-institute
 #   dsh plugin --profile web add ./dsh-design-form-institute   # 本地开发调试（不可在线更新）
 #
 # 本包是纯 ESM JavaScript，无 build / prepare 脚本，因此 GitHub 安装无需

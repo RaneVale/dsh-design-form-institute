@@ -6,7 +6,7 @@
 
 > **纯 ESM JavaScript · 零构建步骤 · 零第三方运行时依赖** — 从 GitHub 直接安装无需 `allowBuilds` 授权。
 
-**插件版本：`3.0.1`** · **DSH 兼容性：`>=0.3.0-rc.1`（0.3.0 及以上全部版本）** · **显示名称：造形研究院（中文界面）/ dsh-Design Form Institute（英文界面）**
+**插件版本：`3.0.2`** · **DSH 兼容性：`>=0.3.0-rc.1`（0.3.0 及以上全部版本）** · **显示名称：造形研究院（中文界面）/ dsh-Design Form Institute（英文界面）**
 
 ---
 
@@ -29,7 +29,7 @@ DSH 0.3.0 起，插件管理 / 设置页读取 bundle 导出的本地化元数�
 
 | 字段 | 取值 | 说明 |
 |---|---|---|
-| `version` | `3.0.1` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
+| `version` | `3.0.2` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
 | `engines.dsh` | `>=0.3.0-rc.1` | DSH 运行时版本下限；无上限，新版 DSH 自动兼容 |
 | `engines.node` | `>=18` | Node.js 最低版本 |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 不声明 | 避免与 `engines.dsh` 形成双重约束 |
@@ -51,21 +51,21 @@ DSH 0.3.0 起，插件管理 / 设置页读取 bundle 导出的本地化元数�
 ### 别人从 GitHub 安装（推荐，分享给他人）
 
 ```sh
-# 仓库地址：https://github.com/Leonghuaping/dsh-design-form-institute
-dsh plugin --profile web add github:Leonghuaping/dsh-design-form-institute
+# 仓库地址：https://github.com/RaneVale/dsh-design-form-institute
+dsh plugin --profile web add github:RaneVale/dsh-design-form-institute
 ```
 
 可锁定 commit 保证可复现：
 
 ```sh
-dsh plugin --profile web add github:Leonghuaping/dsh-design-form-institute#<commit-sha>
+dsh plugin --profile web add github:RaneVale/dsh-design-form-institute#<commit-sha>
 ```
 
-> **从旧包名迁移（v2.x → v3.0.1）**：技术包名与仓库名已改为 `dsh-design-form-institute`（英文名 `dsh-Design Form Institute`，预设 id `design-form-institute`），界面中文显示名保持「造形研究院」。旧仓库 `Leonghuaping/dsh-product-design-workflow` 由 GitHub 自动重定向到新仓库，旧安装来源仍可解析到新版；建议执行：
+> **从旧包名迁移（v2.x → v3.x）**：技术包名与仓库名已改为 `dsh-design-form-institute`（英文名 `dsh-Design Form Institute`，预设 id `design-form-institute`），界面中文显示名保持「造形研究院」。旧仓库 `Leonghuaping/dsh-product-design-workflow`（账号改名后为 `RaneVale/dsh-product-design-workflow`）由 GitHub 自动重定向到新仓库，旧安装来源仍可解析到新版；建议执行：
 >
 > ```sh
 > dsh plugin --profile web remove dsh-product-design-workflow
-> dsh plugin --profile web add github:Leonghuaping/dsh-design-form-institute
+> dsh plugin --profile web add github:RaneVale/dsh-design-form-institute
 > ```
 
 ### 本人本地安装（开发 / 未推送时）
@@ -122,10 +122,10 @@ dsh --profile web                 # 启动 DSH
 只要用 `github:` 来源手动安装，就能在 **插件市场（dshmarket）→ 已安装** 页看到「可更新 / 更新」按钮：
 
 ```sh
-dsh plugin --profile web add github:Leonghuaping/dsh-design-form-institute
+dsh plugin --profile web add github:RaneVale/dsh-design-form-institute
 ```
 
-工作原理：`dshmarket` 对 `github:` 安装读取远端 `raw.githubusercontent.com/Leonghuaping/dsh-design-form-institute/HEAD/package.json` 的 `version`，与本地已装版本比对；本插件每次修改都按 SemVer 升版并打 `v<version>` tag，因此每次发版都会触发更新提示。点击「更新」后市场执行「移除旧版 → 安装新版 → 重启 DSH」。
+工作原理：`dshmarket` 对 `github:` 安装读取远端 `raw.githubusercontent.com/RaneVale/dsh-design-form-institute/HEAD/package.json` 的 `version`，与本地已装版本比对；本插件每次修改都按 SemVer 升版并打 `v<version>` tag，因此每次发版都会触发更新提示。点击「更新」后市场执行「移除旧版 → 安装新版 → 重启 DSH」。
 
 注意：
 - **不要**加 `#<commit>` / `#<tag>` 锁定（锁定后按固定 ref 判定，不会跟随主线更新）；

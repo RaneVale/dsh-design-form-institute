@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Leonghuaping/dsh-design-form-institute/schemas/category-baseline.schema.json",
+  "$id": "https://github.com/RaneVale/dsh-design-form-institute/schemas/category-baseline.schema.json",
   "title": "CategoryBaseline",
   "type": "object",
   "required": ["functions", "structure", "regulatory", "humanFactors", "costStructure", "confirmed"],

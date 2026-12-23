@@ -1,6 +1,6 @@
 {
   "name": "dsh-design-form-institute",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "description": "造形研究院（dsh-Design Form Institute）：产品设计全流程插件 for DeepSeek Harness（DSH），S0–S9 阶段工作流、三道门、双门盲评、自动返工、定稿交付与归档。纯 ESM JavaScript，无构建步骤，可从 GitHub 直接安装。",
   "icon": "icon.svg",
   "type": "module",
@@ -44,11 +44,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Leonghuaping/dsh-design-form-institute.git"
+    "url": "git+https://github.com/RaneVale/dsh-design-form-institute.git"
   },
-  "homepage": "https://github.com/Leonghuaping/dsh-design-form-institute#readme",
+  "homepage": "https://github.com/RaneVale/dsh-design-form-institute#readme",
   "bugs": {
-    "url": "https://github.com/Leonghuaping/dsh-design-form-institute/issues"
+    "url": "https://github.com/RaneVale/dsh-design-form-institute/issues"
   },
   "keywords": [
     "dsh-plugin",

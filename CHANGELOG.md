@@ -24,7 +24,7 @@
 
 | 字段 | 作用 | 本插件取值 |
 |---|---|---|
-| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `3.0.1` |
+| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `3.0.2` |
 | `engines.dsh` | 声明支持的 DSH 运行时 SemVer 范围；不满足时安装/启动拒绝或跳过整层 | `>=0.3.0-rc.1`（0.3.0 及以上，无上限） |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 未声明 `engines.dsh` 时才由 DSH 逐项校验；此处不重复约束 | **不声明** |
 | `engines.node` | Node.js 最低版本 | `>=18` |
@@ -34,6 +34,16 @@
 本版本起放弃 `0.2.2` 支持，按 DSH `0.3.0` 的展示元数据规范（`locale/en.json` 锚点 + `locale/zh.json` 中文名 + `icon.svg`）提供中文显示名；不 import `@deepseek-ai/dsh*` 内部实现，不设 `engines.dsh` 上限，因此 DSH 升级不会锁死本插件。
 
 ---
+
+## 3.0.2
+
+- **GitHub 用户名更新为 `RaneVale`**：仓库已随账号改名为 `RaneVale/dsh-design-form-institute`（旧地址 `Leonghuaping/dsh-design-form-institute` 由 GitHub 自动重定向）。
+- 全部安装/更新命令、仓库链接、`raw.githubusercontent.com` 更新检测地址、`package.json` 的 `repository`/`homepage`/`bugs`、12 个 Schema `$id`、`cordis.patch.yml` 注释与全部文档中的用户名统一更新为 `RaneVale`：
+  ```sh
+  github:RaneVale/dsh-design-form-institute
+  ```
+- 已按此来源安装的用户无需重装：GitHub 重定向与 `dshmarket` 更新链路保持可用；新用户请直接使用上面的新地址。
+- 按版本递增规则，本次为来源地址小变动：`3.0.1` → `3.0.2`。
 
 ## 3.0.1
 
@@ -50,7 +60,7 @@
   - 展示名称（`locale/zh.json` 与 `locale/en.json` 的 `meta.title`、Agent 预设 `config.name`、系统提示词首行、图标 `aria-label`、README 标题）：`dsh-Design Form Institute`（严格保留 `dsh-` 前缀与 `Design Form Institute` 的大小写写法，含空格）；
   - Agent 预设技术 id：`product-design-expert` → `design-form-institute`，patch 行 id：`preset-product-design-expert` → `preset-design-form-institute`；
   - 本地工作区目录名同步为 `dsh-design-form-institute`；`pd_*` 工具前缀与 11 个技能名保持不变。
-- **GitHub 仓库同步改名为 `Leonghuaping/dsh-design-form-institute`**：新安装/更新命令为 `dsh plugin --profile web add github:Leonghuaping/dsh-design-form-institute`；旧仓库名由 GitHub 自动重定向，旧安装来源仍可解析到新版，建议重新 `remove` + `add` 迁移到新来源。
+- **GitHub 仓库同步改名为 `Leonghuaping/dsh-design-form-institute`**（当时用户名；3.0.2 起随账号改名迁移至 `RaneVale/dsh-design-form-institute`）：新安装/更新命令为 `dsh plugin --profile web add github:RaneVale/dsh-design-form-institute`；旧仓库名由 GitHub 自动重定向，旧安装来源仍可解析到新版，建议重新 `remove` + `add` 迁移到新来源。
 - 同步更新 `package.json`、`cordis.patch.yml`、`locale/*.json`、`icon.svg`、`index.js`、`src/config.js`、`src/prompt.js`、`schemas/*.json`、`LICENSE`、`scripts/check.js`、`tests/*` 与全部文档。
 - 按版本递增规则，本次为包名/仓库名/预设 id 全量变更，属破坏性大变动：`2.0.1` → `3.0.0`。
 
@@ -74,7 +84,7 @@
 - 新增「产品设计专家模式」Agent 预设（`cordis.patch.yml` 声明 `@deepseek-ai/dsh-agent-preset`，id `product-design-expert`）：在 DSH 设置 → Agent 预设中选中后，新会话自动加载完整 S0–S9 产品设计流程、工具与 11 个技能，避免无模式约束时跑偏。
 - 预设继承标准模式的 persona/工具/委托/压缩组合，并挂载本插件随包 `skills/` 目录；persona 固化三道门、P1–P8、provider 诚实性约束。
 - 优化 `src/prompt.js`：加入「模式契约」，非专家模式只提供 `pd_*` 工具、不自动触发设计流程；专家模式先等待项目发布卡，不凭空编造项目。
-- 明确 dshmarket 更新通道：手动安装使用 `github:Leonghuaping/dsh-product-design-workflow`（无 commit 锁定），dshmarket 按远端 `package.json` 版本检测并在已安装页一键更新；新增 `tests/preset.test.js` 与 `scripts/check.js` 预设结构守卫。
+- 明确 dshmarket 更新通道：手动安装使用 `github:Leonghuaping/dsh-product-design-workflow`（当时用户名，无 commit 锁定；后续随仓库/用户名改名，当前地址见 3.0.2），dshmarket 按远端 `package.json` 版本检测并在已安装页一键更新；新增 `tests/preset.test.js` 与 `scripts/check.js` 预设结构守卫。
 - 按版本递增规则，本次为中变动：`1.0.1` → `1.1.0`。
 
 ## 1.0.1
