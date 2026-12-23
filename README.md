@@ -6,7 +6,7 @@
 
 > **纯 ESM JavaScript · 零构建步骤 · 零第三方运行时依赖** — 从 GitHub 直接安装无需 `allowBuilds` 授权。
 
-**插件版本：`1.0.1`** · **DSH 兼容性：`>=0.2.2-rc.1`（0.2.2 及以上全部版本）**
+**插件版本：`1.1.0`** · **DSH 兼容性：`>=0.2.2-rc.1`（0.2.2 及以上全部版本）**
 
 ---
 
@@ -16,7 +16,7 @@
 
 | 字段 | 取值 | 说明 |
 |---|---|---|
-| `version` | `1.0.1` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
+| `version` | `1.1.0` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
 | `engines.dsh` | `>=0.2.2-rc.1` | DSH 运行时版本下限；无上限，新版 DSH 自动兼容 |
 | `engines.node` | `>=18` | Node.js 最低版本 |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 不声明 | 避免与 `engines.dsh` 形成双重约束 |
@@ -51,11 +51,13 @@ dsh plugin --profile web add github:Leonghuaping/dsh-product-design-workflow#<co
 ### 本人本地安装（开发 / 未推送时）
 
 ```sh
-# 在本仓库目录执行
+# 在本仓库目录执行（仅用于本地开发调试）
 dsh plugin --profile web add ./
 # 或指定绝对路径
 dsh plugin --profile demo add /abs/path/to/dsh-product-design-workflow
 ```
+
+> **想在 dshmarket 里一键更新，必须用 `github:` 来源安装**（见下节）。`./` 本地路径安装会被市场标记为 linked，无法在线更新。
 
 验证层已挂载：
 
@@ -68,9 +70,19 @@ dsh --profile web                 # 启动 DSH
 
 ---
 
+## 开启「产品设计专家模式」（推荐）
+
+安装后，插件会在 `cordis.patch.yml` 中声明一个 Agent 预设（`@deepseek-ai/dsh-agent-preset`，id `product-design-expert`）：
+
+1. 打开 **设置 → Agent 预设 → 自定义**，找到 **「产品设计专家模式」**；
+2. 选中它并新建会话（已有非空会话不能切换预设，需新建空白会话）；
+3. 在该模式下发布项目，Agent 会自动按 S0–S9 全流程执行，无需再手动提醒它用哪个插件、按什么顺序走。
+
+该模式包含标准模式的完整工具面（文件、终端、检索、子代理、工作流、问答、技能等），并额外固化了本插件的 persona 与 11 个技能目录；未开启该模式时，本插件只提供 `pd_*` 确定性工具，不会把日常编码或问答误当成设计项目。
+
 ## 使用方法
 
-在 DSH 会话中说：
+开启「产品设计专家模式」后，在 DSH 会话中说：
 
 ```text
 发布项目：项目名「Aurora Desk Lamp」，台式护眼台灯，3 张意向图（极简、柔和铝质感、隐藏光源），
@@ -84,6 +96,21 @@ dsh --profile web                 # 启动 DSH
 | A | S2 | 确认审视卡 + 简报卡 + 改造范围 | 有图无冲突 **0 题**；冲突 ≤3 题 |
 | B | S4 | 选 1 个方向 / 全要 / 否决 | 0 题（选方向不算提问） |
 | C | S7 | 通过 / 改这里 / 重做 | 0 题 |
+
+## 手动安装后在 dshmarket 中更新
+
+只要用 `github:` 来源手动安装，就能在 **插件市场（dshmarket）→ 已安装** 页看到「可更新 / 更新」按钮：
+
+```sh
+dsh plugin --profile web add github:Leonghuaping/dsh-product-design-workflow
+```
+
+工作原理：`dshmarket` 对 `github:` 安装读取远端 `raw.githubusercontent.com/Leonghuaping/dsh-product-design-workflow/HEAD/package.json` 的 `version`，与本地已装版本比对；本插件每次修改都按 SemVer 升版并打 `v<version>` tag，因此每次发版都会触发更新提示。点击「更新」后市场执行「移除旧版 → 安装新版 → 重启 DSH」。
+
+注意：
+- **不要**加 `#<commit>` / `#<tag>` 锁定（锁定后按固定 ref 判定，不会跟随主线更新）；
+- **不要**用 `./` 本地路径安装长期使用的版本（会被市场标为 linked，不提供在线更新）；
+- 本包纯 ESM、无构建脚本，市场更新无需 `allowBuilds` 授权。
 
 ## 配置图像生成 / VLM / 检索 provider
 

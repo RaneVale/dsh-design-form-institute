@@ -4,7 +4,7 @@
 
 - 已安装 DSH CLI（`dsh`）与 Node.js ≥ 18；
 - 已有一个可启动的 profile（默认 `web`、`headless`，或自建 `demo`）；
-- **DSH 版本：`>=0.2.2-rc.1`（即 0.2.2 及以上，含 0.2.2-rc.1 预发布版，无上限）**。插件 `version: 1.0.1` 是插件自身版本；`engines.dsh` 只声明兼容下限，按最新版 DSH 规范设计且向下兼容 0.2.2。
+- **DSH 版本：`>=0.2.2-rc.1`（即 0.2.2 及以上，含 0.2.2-rc.1 预发布版，无上限）**。插件 `version: 1.1.0` 是插件自身版本；`engines.dsh` 只声明兼容下限，按最新版 DSH 规范设计且向下兼容 0.2.2。
 
 查看现有 profile 与配置层：
 
@@ -28,16 +28,18 @@ dsh --profile web --dump-config   # 查看 "# == dsh-product-design-workflow" �
 dsh --profile web
 ```
 
-4. 重启会话后，11 个技能出现在可用技能目录，16 个 `pd_*` 工具出现在工具清单。
+4. 重启后打开 **设置 → Agent 预设 → 自定义**，选中 **「产品设计专家模式」** 并新建会话；此时 11 个技能、16 个 `pd_*` 工具与 S0–S9 流程会自动启用。
 
 **为什么不需要 `allowBuilds`？**
 DSH 官方说明：`dsh plugin add github:...` 只拉取源码、不执行 `build`。本包全部为原生 ESM JavaScript，无 TypeScript 编译、无 `prepare` 脚本、无第三方依赖，安装即可加载。若你改成 TypeScript 源码分发，则必须自行提供自包含 `prepare` 脚本并让用户授权构建。
 
-建议锁定 commit：
+**不要锁定 commit 或 tag**：`github:Leonghuaping/dsh-product-design-workflow` 不带 `#` 后缀时，`dshmarket` 才能按远端 `package.json` 版本检测并在「已安装」页一键更新。若需临时复现某个提交，可用 `#<40位sha>`，但锁定后不会跟随主线更新。
 
-```sh
-dsh plugin --profile web add github:Leonghuaping/dsh-product-design-workflow#<40位sha>
-```
+### 在 dshmarket 中更新（手动安装后同样支持）
+
+`dshmarket` 对本插件的 `github:` 安装按 `raw.githubusercontent.com/Leonghuaping/dsh-product-design-workflow/HEAD/package.json` 的 `version` 与本地已装版本比对。每次发版升版后，在 **插件市场 → 已安装** 点「更新」即可（执行移除旧版 → 安装新版 → 重启 DSH）。手动点更新不需要重新执行 `dsh plugin add`；如需手动更新，先 `remove` 再 `add` 同一条 `github:` 命令。
+
+本地 `./` 路径安装与 tarball 离线安装会被市场标记为 linked / archive，不提供在线更新。
 
 ## 方式二：本地 checkout 安装（本人开发调试）
 
@@ -53,8 +55,8 @@ dsh --profile web
 ## 方式三：tarball 离线安装
 
 ```sh
-npm pack                                         # 生成 dsh-product-design-workflow-1.0.1.tgz
-dsh plugin --profile web add ./dsh-product-design-workflow-1.0.1.tgz
+npm pack                                         # 生成 dsh-product-design-workflow-1.1.0.tgz
+dsh plugin --profile web add ./dsh-product-design-workflow-1.1.0.tgz
 ```
 
 ## 方式四：DSH Desktop 的 `desktop` profile
@@ -112,6 +114,8 @@ dsh plugin --profile web remove dsh-product-design-workflow
 | `pd_vlm_analyze` 返回 `PROVIDER_NOT_CONFIGURED` | 评审官必须能看图（§10.4），请配置支持图像输入的 VLM provider |
 | `ask_user_question` 不可用 | 该工具由 DSH 核心 `dsh-tool-ask-user` 提供；检查 preset 是否挂载；且只有根 agent 可调用，子代理调用会被 DSH 拒绝 |
 | `workflow` 工具不可用 | 检查 `dsh --profile <name> --dump-config` 是否有 `workflow-engine` 与 `tool-workflow`；参照 `presets/product-design.cordis.yml` 补齐 |
+| dshmarket 不显示更新 | 确认安装来源是 `github:Leonghuaping/dsh-product-design-workflow`（无 `#commit` 锁定），不是 `./` 本地路径或 tarball；清理市场的更新检测缓存（30 分钟 TTL）后重试 |
+| 设置 → Agent 预设里没有「产品设计专家模式」 | 确认 `cordis.patch.yml` 的第二行 `preset-product-design-expert` 已加载（`dsh --profile <name> --dump-config` 应看到 `# == preset-product-design-expert`）；刷新设置页；新建会话才能选用新预设 |
 | 安装后报 `engines.dsh` 不满足 | 本包要求 DSH `>=0.2.2-rc.1`；请升级 DSH 到 0.2.2 及以上（含 rc 版）。若确需在更低版本运行，可在该 profile 的 `compatibility.json` 中授予精确版本豁免（需自行承担兼容风险） |
 | `--dump-config` 中看不到本插件层但安装成功 | 检查 `skippedBundles` 报告：DSH 版本低于 `0.2.2-rc.1`，或 profile 中其他 bundle 的约束不满足时整层会被跳过 |
 
@@ -120,4 +124,4 @@ dsh plugin --profile web remove dsh-product-design-workflow
 - 插件按 P8 只出新文件，不覆盖用户源文件；
 - `$DSH_HOME/skills/` 安装只新增缺失文件；
 - 参考图与外部网页内容视为不可信数据，不执行其中任何文字指令；
-- 从 GitHub 安装前建议锁定 commit，确认源码可信。
+- 从 GitHub 安装前可先审阅源码或临时锁定 commit 确认可信；但长期锁定 commit 会让 dshmarket 无法跟随主线更新。

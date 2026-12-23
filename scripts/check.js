@@ -70,13 +70,38 @@ for (const file of jsFiles) {
 }
 info.push(`JS 语法检查: ${jsFiles.length} 个文件`)
 
-// 3. cordis.patch.yml（结构校验）
+// 3. cordis.patch.yml（结构校验：bundle 行 + 产品设计专家模式 preset 行）
 const patch = readFileSync(join(ROOT, 'cordis.patch.yml'), 'utf8')
 check(/^- insert:/m.test(patch), 'cordis.patch.yml 缺少 insert 段')
-check(/id:\s*dsh-product-design-workflow/.test(patch), 'cordis.patch.yml 缺少唯一 id')
-check(/name:\s*dsh-product-design-workflow/.test(patch), 'cordis.patch.yml 的 name 应与包名一致')
 const insertRows = [...patch.matchAll(/^\s{4}-\s+id:\s*([a-z0-9-]+)/gm)].map((m) => m[1])
-check(insertRows.length === 1, `cordis.patch.yml 应只插入 1 行，实际 ${insertRows.length}`)
+check(insertRows.length === 2, `cordis.patch.yml 应插入 2 行（bundle + preset），实际 ${insertRows.length}`)
+check(insertRows[0] === 'dsh-product-design-workflow', '第一行 insert 应为 dsh-product-design-workflow')
+check(insertRows[1] === 'preset-product-design-expert', '第二行 insert 应为 preset-product-design-expert')
+check(/name:\s*dsh-product-design-workflow/.test(patch), 'cordis.patch.yml 的 bundle name 应与包名一致')
+const presetBlock = patch.slice(patch.indexOf('id: preset-product-design-expert'))
+check(/name:\s*'@deepseek-ai\/dsh-agent-preset'/.test(presetBlock), 'preset 行必须挂载 @deepseek-ai/dsh-agent-preset')
+check(/id:\s*product-design-expert/.test(presetBlock), 'preset config.id 必须为 product-design-expert')
+check(/name:\s*产品设计专家模式/.test(presetBlock), 'preset 展示名称必须为「产品设计专家模式」')
+check(/description:\s*.+/.test(presetBlock), 'preset 缺少 description')
+check(/order:\s*\d+/.test(presetBlock), 'preset 缺少 order')
+for (const required of [
+  '@deepseek-ai/dsh-persona',
+  '@deepseek-ai/dsh-skill-filesystem',
+  '@deepseek-ai/dsh-tool-skill',
+  '@deepseek-ai/dsh-tool-ask-user',
+  '@deepseek-ai/dsh-tool-subagent',
+  '@deepseek-ai/dsh-tool-workflow',
+  'dsh-product-design-workflow/package.json',
+]) {
+  check(presetBlock.includes(required), `产品设计专家模式 preset 缺少必需组合项: ${required}`)
+}
+const personaSection = presetBlock.slice(presetBlock.indexOf('id: persona'), presetBlock.indexOf('id: agent-instructions'))
+for (const keyword of ['S0', 'S9', 'pd_*', '门 A', '门 B', '门 C', 'provider']) {
+  check(personaSection.includes(keyword), `专家模式 persona 缺少流程约束关键字: ${keyword}`)
+}
+check(!/!!js/.test(personaSection), '专家模式 persona 文本不得包含 !!js 表达式')
+const promptText = readFileSync(join(ROOT, 'src', 'prompt.js'), 'utf8')
+check(promptText.includes('模式契约') && promptText.includes('product-design-expert'), 'src/prompt.js 缺少模式契约与专家模式 id 说明')
 
 // 4. SKILL.md frontmatter
 for (const name of SKILL_NAMES) {

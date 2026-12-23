@@ -24,7 +24,7 @@
 
 | 字段 | 作用 | 本插件取值 |
 |---|---|---|
-| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `1.0.1` |
+| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `1.1.0` |
 | `engines.dsh` | 声明支持的 DSH 运行时 SemVer 范围；不满足时安装/启动拒绝或跳过整层 | `>=0.2.2-rc.1`（0.2.2 及以上，无上限） |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 未声明 `engines.dsh` 时才由 DSH 逐项校验；此处不重复约束 | **不声明** |
 | `engines.node` | Node.js 最低版本 | `>=18` |
@@ -34,6 +34,14 @@
 每次迭代只使用 `0.2.2` 已提供的稳定核心服务，不 import `@deepseek-ai/dsh*` 内部实现；若使用新版本能力必须提供降级分支。确实需要放弃 `0.2.2` 时才提高下限，并以主版本升级记录于此。
 
 ---
+
+## 1.1.0
+
+- 新增「产品设计专家模式」Agent 预设（`cordis.patch.yml` 声明 `@deepseek-ai/dsh-agent-preset`，id `product-design-expert`）：在 DSH 设置 → Agent 预设中选中后，新会话自动加载完整 S0–S9 产品设计流程、工具与 11 个技能，避免无模式约束时跑偏。
+- 预设继承标准模式的 persona/工具/委托/压缩组合，并挂载本插件随包 `skills/` 目录；persona 固化三道门、P1–P8、provider 诚实性约束。
+- 优化 `src/prompt.js`：加入「模式契约」，非专家模式只提供 `pd_*` 工具、不自动触发设计流程；专家模式先等待项目发布卡，不凭空编造项目。
+- 明确 dshmarket 更新通道：手动安装使用 `github:Leonghuaping/dsh-product-design-workflow`（无 commit 锁定），dshmarket 按远端 `package.json` 版本检测并在已安装页一键更新；新增 `tests/preset.test.js` 与 `scripts/check.js` 预设结构守卫。
+- 按版本递增规则，本次为中变动：`1.0.1` → `1.1.0`。
 
 ## 1.0.1
 

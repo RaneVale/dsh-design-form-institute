@@ -8,10 +8,10 @@ DSH 官方文档《打包与安装插件》明确指出：从 GitHub 安装（`d
 - 全部运行时代码为原生 ESM `.js`，`main` 指向 `./index.js`；
 - **无 `build` / `prepare` 脚本、无第三方 npm 依赖**；
 - `package.json` 声明 `dsh.bundle.patch = "./cordis.patch.yml"`；
-- `cordis.patch.yml` 仅插入一行 `id: dsh-product-design-workflow`，`name: dsh-product-design-workflow`；
+- `cordis.patch.yml` 插入两行：`id: dsh-product-design-workflow`（bundle 本体）与 `id: preset-product-design-expert`（`@deepseek-ai/dsh-agent-preset` 声明，即「产品设计专家模式」）；
 - `engines.dsh: ">=0.2.2-rc.1"`：按最新 DSH 规范设计，兼容 0.2.2 及以上全部版本（无上限）；下限含 `0.2.2-rc.1` 是为了兼容本机预发布运行时（SemVer 中 `0.2.2-rc.1 < 0.2.2`）。按 `@deepseek-ai/dsh-app-boot` 规则，不满足时整层会被跳过并列入 `skippedBundles`，`npm run check` 与 `tests/compatibility.test.js` 持续校验兼容性矩阵；
 - 不声明 `@deepseek-ai/dsh*` peer 范围，避免与 `engines.dsh` 形成双重约束；不 import `@deepseek-ai/dsh*` 内部实现，仅使用 0.2.2 已存在的稳定核心服务，确保新版 DSH 不锁死本插件；
-- `version: 1.0.1` 是插件自身 SemVer，与 DSH 运行时版本无关，在 `src/config.js` 的 `PLUGIN_VERSION` 中同步并由 `npm run check` 校验一致；每次修改都必须按 CHANGELOG 中的 SemVer 递增规则升版（小变动改末位、中变动改minor、大变动改major）。
+- `version: 1.1.0` 是插件自身 SemVer，与 DSH 运行时版本无关，在 `src/config.js` 的 `PLUGIN_VERSION` 中同步并由 `npm run check` 校验一致；每次修改都必须按 CHANGELOG 中的 SemVer 递增规则升版（小变动改末位、中变动改minor、大变动改major）。
 
 结果：本人执行 `dsh plugin --profile web add ./dsh-product-design-workflow` 可装；别人执行 `dsh plugin --profile web add github:Leonghuaping/dsh-product-design-workflow` 同样可装，无需构建授权。
 
@@ -44,6 +44,19 @@ DSH 官方文档《打包与安装插件》明确指出：从 GitHub 安装（`d
 
 `src/providers.js` 支持 `none` / `openai` / `custom` 三类路由，密钥走环境变量（`apiKeyEnv`）。
 换 provider 只改 profile 的 `cordis.patch.yml`，不改工作流与技能。未配置时工具返回 `PROVIDER_NOT_CONFIGURED`，不伪造图片、VLM 结论或调研来源。
+
+## Agent 预设：产品设计专家模式
+
+DSH 0.2.2 的「Agent 预设」不再扫描 `$DSH_HOME/.agent-presets` 目录，而是在 bundle patch 中声明 `@deepseek-ai/dsh-agent-preset` 行（内置 standard / ptc / minimal / cordis 即此形态）。本插件在 `cordis.patch.yml` 中声明 `preset-product-design-expert`：
+
+- `config.id: product-design-expert`，`name: 产品设计专家模式`，`order: 20`；
+- `plugins`: 继承标准模式 24 行（persona / 文件与终端 / 检索 / 技能 / 子代理 / 工作流 / `ask_user_question` / 压缩），`skill-filesystem.customSkillDirs` 额外挂载本插件随包 `skills/`；
+- `persona.prefix`: 固化 S0–S9 顺序、三道门、P1–P8、provider 诚实性与「先等待项目发布卡」约束；
+- `src/prompt.js` 的「模式契约」保证非专家模式只暴露 `pd_*` 工具，不自动触发设计流程，避免无模式约束时跑偏。
+
+## dshmarket 更新通道
+
+`dshmarket` 对 `github:` 安装（无 `#commit`/`#tag` 锁定）读取 `raw.githubusercontent.com/Leonghuaping/dsh-product-design-workflow/HEAD/package.json` 的 `version`，与本地 `node_modules` 中的已装版本比较；同时 `isUpdatablePlugin` 因本包声明 `dsh.bundle` 而判定为可更新插件。每次按 SemVer 升版并推 `main` 就会在「已安装」页出现更新按钮，点击后市场执行 remove + add + 重启。本地 `./` 与 tarball 安装会被标记为 linked / archive，不提供在线更新。
 
 ## 安全与写保护（P8）
 
