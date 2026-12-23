@@ -24,7 +24,7 @@
 
 | 字段 | 作用 | 本插件取值 |
 |---|---|---|
-| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `3.0.0` |
+| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `3.0.1` |
 | `engines.dsh` | 声明支持的 DSH 运行时 SemVer 范围；不满足时安装/启动拒绝或跳过整层 | `>=0.3.0-rc.1`（0.3.0 及以上，无上限） |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 未声明 `engines.dsh` 时才由 DSH 逐项校验；此处不重复约束 | **不声明** |
 | `engines.node` | Node.js 最低版本 | `>=18` |
@@ -34,6 +34,14 @@
 本版本起放弃 `0.2.2` 支持，按 DSH `0.3.0` 的展示元数据规范（`locale/en.json` 锚点 + `locale/zh.json` 中文名 + `icon.svg`）提供中文显示名；不 import `@deepseek-ai/dsh*` 内部实现，不设 `engines.dsh` 上限，因此 DSH 升级不会锁死本插件。
 
 ---
+
+## 3.0.1
+
+- **界面显示名恢复为中文「造形研究院」**：`locale/zh.json` 的 `meta.title` 改回「造形研究院」，中文界面（插件管理 / 设置页、Agent 预设列表）显示中文名，方便阅读与操作；`locale/en.json` 的 `meta.title` 保持 `dsh-Design Form Institute` 供英文界面使用。Agent 预设 `config.name` 恢复为「造形研究院」，系统提示词首行、图标 `aria-label`、`package.json` 描述、README / INSTALL / 架构文档同步。
+- **插件文案以中文为主**：界面名称、预设描述、persona、技能说明、文档均以中文表述，仅在包名、`pd_*` 工具名、`provider`、DSH 等必要技术标识处保留英文。
+- 技术标识保持不变：技术包名 / DSH bundle specifier / GitHub 仓库名为 `dsh-design-form-institute`（英文名 `dsh-Design Form Institute`）；预设 `config.id: design-form-institute`，patch 行 `preset-design-form-institute`；`pd_*` 工具前缀与 11 个技能名不变。
+- `scripts/check.js` 与 `tests/locale.test.js` 守卫更新为双向校验：中文界面必须为「造形研究院」，英文界面必须为 `dsh-Design Form Institute`。
+- 按版本递增规则，本次为界面显示名与文案语言的小变动：`3.0.0` → `3.0.1`。
 
 ## 3.0.0
 

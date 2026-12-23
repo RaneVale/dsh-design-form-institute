@@ -1,27 +1,27 @@
-# dsh-Design Form Institute（dsh-design-form-institute）
+# 造形研究院（dsh-Design Form Institute）
 
-**dsh-Design Form Institute · 产品设计全流程插件 for DeepSeek Harness（DSH）** — 按《产品设计全流程插件 — 开发要求文档 v1.1》实现。
+**造形研究院（dsh-Design Form Institute）· 产品设计全流程插件 for DeepSeek Harness（DSH）** — 按《产品设计全流程插件 — 开发要求文档 v1.1》实现。
 
 项目发起人只需输入「项目名 + 产品形态 + 意向」，工作流自动完成 **项目审视 → 风格定位 → 方向发散 → 效果图 → 内部双门盲评 → 自动返工 → 方案评审 → 修改定稿 → 交付归档**（S0–S9），发起人仅在 **门 A / 门 B / 门 C** 介入。
 
 > **纯 ESM JavaScript · 零构建步骤 · 零第三方运行时依赖** — 从 GitHub 直接安装无需 `allowBuilds` 授权。
 
-**插件版本：`3.0.0`** · **DSH 兼容性：`>=0.3.0-rc.1`（0.3.0 及以上全部版本）** · **显示名称：dsh-Design Form Institute**
+**插件版本：`3.0.1`** · **DSH 兼容性：`>=0.3.0-rc.1`（0.3.0 及以上全部版本）** · **显示名称：造形研究院（中文界面）/ dsh-Design Form Institute（英文界面）**
 
 ---
 
-## 显示名称「dsh-Design Form Institute」
+## 显示名称「造形研究院」
 
 DSH 0.3.0 起，插件管理 / 设置页读取 bundle 导出的本地化元数据，而不是直接显示技术包名。本插件随包提供：
 
 | 文件 | 作用 |
 |---|---|
-| `locale/zh.json` | `meta.title: dsh-Design Form Institute` + 中文 `meta.description`，中文界面显示此名称 |
+| `locale/zh.json` | `meta.title: 造形研究院` + 中文 `meta.description`，中文界面显示「造形研究院」 |
 | `locale/en.json` | `meta.title: dsh-Design Form Institute` + 英文说明；DSH 0.3.0 的 `readPluginMeta` 以 `locale/en.json` 为读取锚点，不可省略 |
 | `icon.svg` | 无文字、自包含图标（≤ 256 KiB），在浅色/深色主题下均可辨认 |
 | `package.json` | 导出 `./locale/*.json`、`./icon`，声明顶层 `icon` 字段，并把上述文件纳入 `files` |
 
-这些信息在**不激活插件代码**的情况下读取，安装后即可在插件详情与设置页看到名称「dsh-Design Form Institute」。技术包名为 `dsh-design-form-institute`（npm 包名强制小写 kebab-case，是 DSH bundle specifier 与 dshmarket 更新链路的标识）；**Agent 预设显示名同为「dsh-Design Form Institute」**（技术 id 为 `design-form-institute`）。
+这些信息在**不激活插件代码**的情况下读取，安装后即可在插件详情与设置页看到中文名「造形研究院」（英文界面显示 `dsh-Design Form Institute`）。技术包名为 `dsh-design-form-institute`（npm 包名强制小写 kebab-case，是 DSH bundle specifier 与 dshmarket 更新链路的标识）；**Agent 预设显示名为「造形研究院」**（技术 id 为 `design-form-institute`）。整套界面与文案以中文为主，仅包名、工具名、provider 等必要技术标识保留英文。
 
 ## 版本与 DSH 兼容性
 
@@ -29,7 +29,7 @@ DSH 0.3.0 起，插件管理 / 设置页读取 bundle 导出的本地化元数�
 
 | 字段 | 取值 | 说明 |
 |---|---|---|
-| `version` | `3.0.0` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
+| `version` | `3.0.1` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
 | `engines.dsh` | `>=0.3.0-rc.1` | DSH 运行时版本下限；无上限，新版 DSH 自动兼容 |
 | `engines.node` | `>=18` | Node.js 最低版本 |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 不声明 | 避免与 `engines.dsh` 形成双重约束 |
@@ -61,7 +61,7 @@ dsh plugin --profile web add github:Leonghuaping/dsh-design-form-institute
 dsh plugin --profile web add github:Leonghuaping/dsh-design-form-institute#<commit-sha>
 ```
 
-> **从旧包名迁移（v2.x → v3.0.0）**：包名与仓库名已统一为 `dsh-Design Form Institute`（技术包名 `dsh-design-form-institute`，预设 id `design-form-institute`）。旧仓库 `Leonghuaping/dsh-product-design-workflow` 由 GitHub 自动重定向到新仓库，旧安装来源仍可解析到新版；建议执行：
+> **从旧包名迁移（v2.x → v3.0.1）**：技术包名与仓库名已改为 `dsh-design-form-institute`（英文名 `dsh-Design Form Institute`，预设 id `design-form-institute`），界面中文显示名保持「造形研究院」。旧仓库 `Leonghuaping/dsh-product-design-workflow` 由 GitHub 自动重定向到新仓库，旧安装来源仍可解析到新版；建议执行：
 >
 > ```sh
 > dsh plugin --profile web remove dsh-product-design-workflow
@@ -90,11 +90,11 @@ dsh --profile web                 # 启动 DSH
 
 ---
 
-## 开启「dsh-Design Form Institute」Agent 预设（推荐）
+## 开启「造形研究院」Agent 预设（推荐）
 
 安装后，插件会在 `cordis.patch.yml` 中声明一个 Agent 预设（`@deepseek-ai/dsh-agent-preset`，id `design-form-institute`）：
 
-1. 打开 **设置 → Agent 预设 → 自定义**，找到 **「dsh-Design Form Institute」**；
+1. 打开 **设置 → Agent 预设 → 自定义**，找到 **「造形研究院」**；
 2. 选中它并新建会话（已有非空会话不能切换预设，需新建空白会话）；
 3. 在该模式下发布项目，Agent 会自动按 S0–S9 全流程执行，无需再手动提醒它用哪个插件、按什么顺序走。
 
@@ -102,7 +102,7 @@ dsh --profile web                 # 启动 DSH
 
 ## 使用方法
 
-开启「dsh-Design Form Institute」预设后，在 DSH 会话中说：
+开启「造形研究院」预设后，在 DSH 会话中说：
 
 ```text
 发布项目：项目名「Aurora Desk Lamp」，台式护眼台灯，3 张意向图（极简、柔和铝质感、隐藏光源），
@@ -169,8 +169,8 @@ dsh plugin --profile web add github:Leonghuaping/dsh-design-form-institute
 
 ```text
 ├── index.js                  apply(ctx) 插件入口
-├── cordis.patch.yml          DSH bundle patch（bundle + dsh-Design Form Institute preset 两行）
-├── locale/zh.json            显示名称「dsh-Design Form Institute」与说明
+├── cordis.patch.yml          DSH bundle patch（bundle + 造形研究院 preset 两行）
+├── locale/zh.json            中文显示名「造形研究院」与说明
 ├── locale/en.json            英文显示名（DSH 0.3.0 本地化资源锚点）
 ├── icon.svg                  插件图标
 ├── package.json              dsh.bundle manifest

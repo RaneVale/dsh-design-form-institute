@@ -56,7 +56,8 @@ for (const entry of pkg.files ?? []) {
 // DSH 0.3.0 展示元数据：locale/en.json 为锚点，locale/zh.json 提供显示名称，icon 提供图标
 const zhLocale = JSON.parse(readFileSync(join(ROOT, 'locale', 'zh.json'), 'utf8'))
 const enLocale = JSON.parse(readFileSync(join(ROOT, 'locale', 'en.json'), 'utf8'))
-check(zhLocale.meta?.title === 'dsh-Design Form Institute', 'locale/zh.json 的 meta.title 必须为「dsh-Design Form Institute」')
+check(zhLocale.meta?.title === '造形研究院', 'locale/zh.json 的 meta.title 必须为「造形研究院」（中文界面显示名）')
+check(enLocale.meta?.title === 'dsh-Design Form Institute', 'locale/en.json 的 meta.title 必须为「dsh-Design Form Institute」（英文界面显示名）')
 check(typeof zhLocale.meta?.description === 'string' && zhLocale.meta.description.length > 0, 'locale/zh.json 缺少 meta.description')
 check(typeof enLocale.meta?.title === 'string' && enLocale.meta.title.length > 0, 'locale/en.json 缺少 meta.title（DSH 0.3.0 读取本地化资源的锚点）')
 check(typeof enLocale.meta?.description === 'string' && enLocale.meta.description.length > 0, 'locale/en.json 缺少 meta.description')
@@ -91,7 +92,7 @@ for (const file of jsFiles) {
 }
 info.push(`JS 语法检查: ${jsFiles.length} 个文件`)
 
-// 3. cordis.patch.yml（结构校验：bundle 行 + dsh-Design Form Institute preset 行）
+// 3. cordis.patch.yml（结构校验：bundle 行 + 造形研究院 preset 行）
 const patch = readFileSync(join(ROOT, 'cordis.patch.yml'), 'utf8')
 check(/^- insert:/m.test(patch), 'cordis.patch.yml 缺少 insert 段')
 const insertRows = [...patch.matchAll(/^\s{4}-\s+id:\s*([a-z0-9-]+)/gm)].map((m) => m[1])
@@ -102,7 +103,7 @@ check(/name:\s*dsh-design-form-institute/.test(patch), 'cordis.patch.yml 的 bun
 const presetBlock = patch.slice(patch.indexOf('id: preset-design-form-institute'))
 check(/name:\s*'@deepseek-ai\/dsh-agent-preset'/.test(presetBlock), 'preset 行必须挂载 @deepseek-ai/dsh-agent-preset')
 check(/id:\s*design-form-institute/.test(presetBlock), 'preset config.id 必须为 design-form-institute')
-check(/^\s{8}name:\s*dsh-Design Form Institute\s*$/m.test(presetBlock), 'preset 展示名称必须为「dsh-Design Form Institute」')
+check(/^\s{8}name:\s*造形研究院\s*$/m.test(presetBlock), 'preset 展示名称必须为「造形研究院」')
 check(/description:\s*.+/.test(presetBlock), 'preset 缺少 description')
 check(/order:\s*\d+/.test(presetBlock), 'preset 缺少 order')
 for (const required of [
@@ -114,7 +115,7 @@ for (const required of [
   '@deepseek-ai/dsh-tool-workflow',
   'dsh-design-form-institute/package.json',
 ]) {
-  check(presetBlock.includes(required), `dsh-Design Form Institute preset 缺少必需组合项: ${required}`)
+  check(presetBlock.includes(required), `造形研究院 preset 缺少必需组合项: ${required}`)
 }
 const personaSection = presetBlock.slice(presetBlock.indexOf('id: persona'), presetBlock.indexOf('id: agent-instructions'))
 for (const keyword of ['S0', 'S9', 'pd_*', '门 A', '门 B', '门 C', 'provider']) {

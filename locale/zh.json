@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "dsh-Design Form Institute",
-    "description": "dsh-Design Form Institute：面向 DeepSeek Harness 的产品设计全流程插件。在「设置 → Agent 预设 → 自定义」选中「dsh-Design Form Institute」预设后，自动按 S0–S9 推进项目审视、风格定位、方向发散、效果图、双门盲评、自动返工与定稿归档，发起人仅在门 A/B/C 介入。图像生成、VLM 看图评审与检索需在配置中提供 provider，未配置时如实提示，不伪造图片、评分或来源。"
+    "title": "造形研究院",
+    "description": "造形研究院（dsh-Design Form Institute）：面向 DeepSeek Harness 的产品设计全流程插件。在「设置 → Agent 预设 → 自定义」选中「造形研究院」预设后，自动按 S0–S9 推进项目审视、风格定位、方向发散、效果图、双门盲评、自动返工与定稿归档，发起人仅在门 A/B/C 介入。图像生成、VLM 看图评审与检索需在配置中提供 provider，未配置时如实提示，不伪造图片、评分或来源。"
   }
 }

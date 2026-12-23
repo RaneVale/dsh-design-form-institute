@@ -4,7 +4,7 @@
 
 - 已安装 DSH CLI（`dsh`）与 Node.js ≥ 18；
 - 已有一个可启动的 profile（默认 `web`、`headless`，或自建 `demo`）；
-- **DSH 版本：`>=0.3.0-rc.1`（即 0.3.0 及以上，含 0.3.0-rc.1 预发布版，无上限）**。插件 `version: 3.0.0` 是插件自身版本；`engines.dsh` 只声明兼容下限，按最新版 DSH 规范设计且向下兼容 0.3.0-rc.1。安装后在插件管理 / 设置页显示名称 **「dsh-Design Form Institute」**（由 `locale/zh.json` 的 `meta.title` 提供）。
+- **DSH 版本：`>=0.3.0-rc.1`（即 0.3.0 及以上，含 0.3.0-rc.1 预发布版，无上限）**。插件 `version: 3.0.1` 是插件自身版本；`engines.dsh` 只声明兼容下限，按最新版 DSH 规范设计且向下兼容 0.3.0-rc.1。安装后在插件管理 / 设置页显示中文名 **「造形研究院」**（由 `locale/zh.json` 的 `meta.title` 提供；英文界面显示 `dsh-Design Form Institute`）。
 
 查看现有 profile 与配置层：
 
@@ -28,8 +28,8 @@ dsh --profile web --dump-config   # 查看 "# == dsh-design-form-institute" 层
 dsh --profile web
 ```
 
-4. 在 **插件管理 / 设置 → 插件** 中即可看到名称 **「dsh-Design Form Institute」** 与图标；
-5. 打开 **设置 → Agent 预设 → 自定义**，选中 **「dsh-Design Form Institute」** 并新建会话；此时 11 个技能、16 个 `pd_*` 工具与 S0–S9 流程会自动启用。
+4. 在 **插件管理 / 设置 → 插件** 中即可看到中文名 **「造形研究院」** 与图标；
+5. 打开 **设置 → Agent 预设 → 自定义**，选中 **「造形研究院」** 并新建会话；此时 11 个技能、16 个 `pd_*` 工具与 S0–S9 流程会自动启用。
 
 **为什么不需要 `allowBuilds`？**
 DSH 官方说明：`dsh plugin add github:...` 只拉取源码、不执行 `build`。本包全部为原生 ESM JavaScript，无 TypeScript 编译、无 `prepare` 脚本、无第三方依赖，安装即可加载。若你改成 TypeScript 源码分发，则必须自行提供自包含 `prepare` 脚本并让用户授权构建。
@@ -56,8 +56,8 @@ dsh --profile web
 ## 方式三：tarball 离线安装
 
 ```sh
-npm pack                                         # 生成 dsh-design-form-institute-3.0.0.tgz
-dsh plugin --profile web add ./dsh-design-form-institute-3.0.0.tgz
+npm pack                                         # 生成 dsh-design-form-institute-3.0.1.tgz
+dsh plugin --profile web add ./dsh-design-form-institute-3.0.1.tgz
 ```
 
 ## 方式四：DSH Desktop 的 `desktop` profile
@@ -116,10 +116,10 @@ dsh plugin --profile web remove dsh-design-form-institute
 | `ask_user_question` 不可用 | 该工具由 DSH 核心 `dsh-tool-ask-user` 提供；检查 preset 是否挂载；且只有根 agent 可调用，子代理调用会被 DSH 拒绝 |
 | `workflow` 工具不可用 | 检查 `dsh --profile <name> --dump-config` 是否有 `workflow-engine` 与 `tool-workflow`；参照 `presets/product-design.cordis.yml` 补齐 |
 | dshmarket 不显示更新 | 确认安装来源是 `github:Leonghuaping/dsh-design-form-institute`（无 `#commit` 锁定），不是 `./` 本地路径或 tarball；清理市场的更新检测缓存（30 分钟 TTL）后重试 |
-| 设置 → Agent 预设里没有「dsh-Design Form Institute」预设 | 确认 `cordis.patch.yml` 的第二行 `preset-design-form-institute` 已加载（`dsh --profile <name> --dump-config` 应看到 `# == preset-design-form-institute`）；刷新设置页；新建会话才能选用新预设 |
+| 设置 → Agent 预设里没有「造形研究院」预设 | 确认 `cordis.patch.yml` 的第二行 `preset-design-form-institute` 已加载（`dsh --profile <name> --dump-config` 应看到 `# == preset-design-form-institute`）；刷新设置页；新建会话才能选用新预设 |
 | 安装后报 `engines.dsh` 不满足 | 本包要求 DSH `>=0.3.0-rc.1`；请升级 DSH 到 0.3.0-rc.1 及以上。若确需在更低版本运行，可在该 profile 的 `compatibility.json` 中授予精确版本豁免（0.2.x 未提供中文显示名元数据，需自行承担兼容风险） |
 | `--dump-config` 中看不到本插件层但安装成功 | 检查 `skippedBundles` 报告：DSH 版本低于 `0.3.0-rc.1`，或 profile 中其他 bundle 的约束不满足时整层会被跳过 |
-| 插件列表显示 `dsh-design-form-institute` 而非「dsh-Design Form Institute」 | 确认 DSH 为 0.3.0 及以上，且 `locale/zh.json`、`locale/en.json`、`icon.svg` 均已随包安装；package.json 的 `exports` 需包含 `./locale/*.json` 与 `./icon` |
+| 插件列表显示 `dsh-design-form-institute` 而非「造形研究院」 | 确认 DSH 为 0.3.0 及以上，且 `locale/zh.json`、`locale/en.json`、`icon.svg` 均已随包安装；package.json 的 `exports` 需包含 `./locale/*.json` 与 `./icon` |
 
 ## 安全提示
 
