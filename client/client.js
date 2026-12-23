@@ -350,7 +350,7 @@ window.__ModuleLoader__.load({
                 ? h('code', null, status.libraryDir)
                 : h('span', null, status ? (status.libraryStatus === 'missing' ? '找不到 ' + status.libraryDir + '（请到「设置」重新指定）' : '未设置（请到「设置」填写路径）') : '（读取中）'))),
           h('div', { className: 'dfi-notice' },
-            '对话方式：在会话里选择「造形研究院」Agent 预设并发布项目，就会走 S0–S9 全流程；对话中 pd_image_generate 生成的文件同样落在这个母文件夹，并自动备份到素材库（标记为「对话备份」）。')),
+            '对话方式：在会话里选择「造形研究院」Agent 预设并发布项目，就会走 S0–S9 全流程；对话产物保存在当前工作区的项目目录（projects/<项目名>/），生成的图片会复制一份到这个母文件夹的素材库（标记为「对话备份」）。工作区的项目文件夹与母文件夹是两个独立文件夹，因此素材库中会出现与工作区重复的个别文件。')),
         zoom ? h(Lightbox, { asset: zoom, onClose: () => setZoom(null) }) : null)
     }
 
@@ -406,6 +406,7 @@ window.__ModuleLoader__.load({
     function Settings(props) {
       const [settings, setSettings] = useState(null)
       const [libraryDir, setLibraryDir] = useState('')
+      const [workspaceDir, setWorkspaceDir] = useState('')
       const [libInfo, setLibInfo] = useState({ ready: false, status: '', message: '', dir: '' })
       const [error, setError] = useState('')
       const [saved, setSaved] = useState('')
@@ -416,6 +417,7 @@ window.__ModuleLoader__.load({
           setSettings(r.settings)
           setLibraryDir((r && r.settings && r.settings.libraryDir) || r.libraryDir || '')
           setLibInfo({ ready: Boolean(r.libraryReady), status: r.libraryStatus || '', message: r.libraryMessage || '', dir: r.libraryDir || '' })
+          setWorkspaceDir(r.workspaceProjectsRoot || '')
         }).catch((e) => setError(e.message))
       }, [props.rev])
 
@@ -491,7 +493,11 @@ window.__ModuleLoader__.load({
               onChange: (e) => setLibraryDir(e.target.value),
             })),
           h('div', { className: 'dfi-hint', style: { marginBottom: '8px' } },
-            '所有生成文件都存于此文件夹（projects / workbench / library 子目录）。插件会自动创建该文件夹；以后每次启动都使用这里保存的路径，只有找不到该路径时才需要回来重新指定。'),
+            '工作台生成的文件保存在此文件夹（workbench / projects / library 素材库子目录）。插件会自动创建该文件夹；只需设置一次，以后每次启动都使用这里保存的路径，只有找不到该路径时才需要回来重新指定。',
+            h('br'),
+            '对话模式（造形研究院）的项目产物仍在当前工作区：',
+            h('code', null, workspaceDir || '（当前工作区）'),
+            '。工作区与母文件夹是两个独立文件夹，对话生图会复制一份到这里的素材库（library/chat/），因此个别文件会重复。'),
           libInfo.ready
             ? h('div', { className: 'dfi-kv' }, '当前状态：', h('span', { style: { color: 'var(--dsw-alias-state-success-primary, #2a9d5c)' } }, '可用'), ' · ', h('code', null, libInfo.dir))
             : h('div', { className: 'dfi-notice warn', style: { marginBottom: 0 } },

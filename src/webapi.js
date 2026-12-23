@@ -128,6 +128,7 @@ export function createApi({ config, store, library, settingsStore, providers, ve
       libraryReady: info.ok,
       libraryStatus: info.status,
       libraryMessage: info.message,
+      workspaceProjectsRoot: store && store.baseRoot ? store.baseRoot : '',
       projectsRoot: info.library ? info.library.projectsRoot : '',
       workbenchRoot: info.library ? info.library.workbenchRoot : '',
       counts: info.library ? info.library.stats() : { ...EMPTY_STATS },
@@ -158,6 +159,7 @@ export function createApi({ config, store, library, settingsStore, providers, ve
         libraryReady: info.ok,
         libraryStatus: info.status,
         libraryMessage: info.message,
+        workspaceProjectsRoot: store && store.baseRoot ? store.baseRoot : '',
         aspects: ASPECTS,
         resolutions: RESOLUTIONS,
       },
@@ -269,7 +271,8 @@ export function createApi({ config, store, library, settingsStore, providers, ve
     let backupDir
     let projectFolder = null
     if (projectName) {
-      const projectDir = store.ensureProject(projectName)
+      // 工作台归入项目：写入母文件夹下的项目子文件夹（<时间>_<项目名>），与对话所在工作区相互独立
+      const projectDir = info.library.ensureProjectFolder(projectName)
       projectFolder = basename(projectDir)
       targetDir = join(projectDir, '05_效果图')
       source = 'project'

@@ -43,12 +43,14 @@ function makeApi(libraryDir, env = { STUB_IMG_KEY: 'test-key' }, { seedDir = tru
     settingsStore.save({ libraryDir, preferences: {}, imageModels: [] })
   }
   const library = createLibraryService({ settingsStore })
-  const store = createStore({ root: dataDir, config, projectDirResolver: (name) => library.ensureProjectFolder(name) })
+  // 对话 / 工作流产物落在工作区（独立的临时工作区），与母文件夹（素材库）互不混淆
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'pd-ws-'))
+  const store = createStore({ root: workspaceRoot, config })
   const providers = createProviders(config, env, {
     resolveImage: ({ modelId } = {}) => pickImageModel(config, settingsStore.load(), modelId ?? ''),
   })
-  const api = createApi({ config, store, library, settingsStore, providers, version: '4.1.0' })
-  return { config, library, settingsStore, store, providers, api, dataDir }
+  const api = createApi({ config, store, library, settingsStore, providers, version: '4.2.0' })
+  return { config, library, settingsStore, store, providers, api, dataDir, workspaceRoot }
 }
 
 /** 模拟真实 DSH webServer：同一 path 重复注册会抛错。 */
@@ -247,9 +249,10 @@ test('未设置母文件夹时接口如实提示；手动保存后立即生效�
   })
 })
 
-test('对话中的 pd_image_generate 落在项目子文件夹并自动备份到素材库', async () => {
+test('对话中的 pd_image_generate 落在工作区项目目录，并复制一份到素材库（两边独立、允许重复）', async () => {
   await withStubServer(async ({ endpoint }) => {
     const libraryDir = join(mkdtempSync(join(tmpdir(), 'pd-chat-')), '母文件夹')
+    const workspaceRoot = mkdtempSync(join(tmpdir(), 'pd-chat-ws-'))
     const dshHome = mkdtempSync(join(tmpdir(), 'pd-home-'))
     const prevHome = process.env.DSH_HOME
     const prevKey = process.env.STUB_IMG_KEY
@@ -272,6 +275,7 @@ test('对话中的 pd_image_generate 落在项目子文件夹并自动备份到�
       }
       const handle = apply(ctx, {
         installSkillsToHome: false,
+        projectsDir: workspaceRoot,
         providers: { imageGenerate: { type: 'openai', endpoint, apiKeyEnv: 'STUB_IMG_KEY', model: 'gpt-image-1', timeoutMs: 5000 } },
       })
       assert.equal(handle.libraryDir, libraryDir)
@@ -280,15 +284,23 @@ test('对话中的 pd_image_generate 落在项目子文件夹并自动备份到�
         project: 'Aurora', prompt: '极简台灯', outputPath: '05_效果图/hero.png', aspect: '16:9', resolution: '1K',
       })
       assert.equal(result.ok, true)
-      assert.match(basename(result.projectDir), /^\d{8}-\d{4}_Aurora$/)
-      assert.ok(existsSync(join(result.projectDir, '05_效果图', 'hero.png')))
+      // 原图在工作区项目目录：<工作区>/projects(projectsDir)/Aurora/
+      assert.equal(result.projectDir, join(workspaceRoot, 'Aurora'))
+      const workspaceFile = join(result.projectDir, '05_效果图', 'hero.png')
+      assert.ok(existsSync(workspaceFile))
       assert.equal(result.images[0].saved, true)
+      assert.equal(result.backupStatus, 'ready')
       assert.equal(result.backups.length, 1)
       const backup = result.backups[0]
       assert.equal(backup.source, 'chat')
       assert.equal(backup.project, 'Aurora')
-      assert.ok(backup.file.startsWith('library/chat/'))
-      assert.ok(existsSync(join(libraryDir, backup.file)))
+      assert.equal(backup.group, 'Aurora')
+      assert.equal(backup.file, 'library/chat/Aurora/05_效果图/hero.png')
+      // 素材库里的是一份独立副本：两边文件内容一致，但位于两个独立文件夹
+      const backupFile = join(libraryDir, backup.file)
+      assert.ok(existsSync(backupFile))
+      assert.ok(readFileSync(workspaceFile).equals(readFileSync(backupFile)))
+      assert.ok(!workspaceFile.startsWith(libraryDir))
       // 越界 outputPath 被拒绝
       const bad = await tools.get('pd_image_generate').execute({ project: 'Aurora', prompt: 'x', outputPath: '../../escape.png' })
       assert.equal(bad.ok, false)
@@ -299,6 +311,45 @@ test('对话中的 pd_image_generate 落在项目子文件夹并自动备份到�
       if (prevKey === undefined) delete process.env.STUB_IMG_KEY
       else process.env.STUB_IMG_KEY = prevKey
       void DEFAULTS
+    }
+  })
+})
+
+test('母文件夹未设置时，对话生图仍落在工作区，仅跳过素材库复制并如实提示', async () => {
+  await withStubServer(async ({ endpoint }) => {
+    const workspaceRoot = mkdtempSync(join(tmpdir(), 'pd-chat-ws2-'))
+    const dshHome = mkdtempSync(join(tmpdir(), 'pd-home2-'))
+    const prevHome = process.env.DSH_HOME
+    const prevKey = process.env.STUB_IMG_KEY
+    process.env.DSH_HOME = dshHome
+    process.env.STUB_IMG_KEY = 'k'
+    try {
+      const tools = new Map()
+      const ctx = {
+        tools: { register: (spec) => { tools.set(spec.name, spec); return () => tools.delete(spec.name) } },
+        systemPrompt: { section: () => () => {} },
+        get: () => undefined,
+        effect: () => () => {},
+      }
+      apply(ctx, {
+        installSkillsToHome: false,
+        projectsDir: workspaceRoot,
+        providers: { imageGenerate: { type: 'openai', endpoint, apiKeyEnv: 'STUB_IMG_KEY', model: 'gpt-image-1', timeoutMs: 5000 } },
+      })
+      const result = await tools.get('pd_image_generate').execute({
+        project: 'Borealis', prompt: '落地灯', outputPath: '05_效果图/lamp.png',
+      })
+      assert.equal(result.ok, true)
+      assert.equal(result.projectDir, join(workspaceRoot, 'Borealis'))
+      assert.ok(existsSync(join(workspaceRoot, 'Borealis', '05_效果图', 'lamp.png')))
+      assert.equal(result.backupStatus, 'not-set')
+      assert.deepEqual(result.backups, [])
+      assert.match(result.backupMessage, /未复制到素材库/)
+    } finally {
+      if (prevHome === undefined) delete process.env.DSH_HOME
+      else process.env.DSH_HOME = prevHome
+      if (prevKey === undefined) delete process.env.STUB_IMG_KEY
+      else process.env.STUB_IMG_KEY = prevKey
     }
   })
 })

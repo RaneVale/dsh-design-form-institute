@@ -41,12 +41,9 @@ export function apply(ctx, config = {}) {
   const dataDir = resolvePluginDataDir(process.env)
   const settingsStore = createSettingsStore({ dataDir })
   const library = createLibraryService({ settingsStore, projectsDir: cfg.projectsDir })
-  // 项目子文件夹统一由母文件夹分配：projects/<YYYYMMDD-HHmm>_<项目名>/
-  const store = createStore({
-    root: dataDir,
-    config: cfg,
-    projectDirResolver: (project) => library.ensureProjectFolder(project),
-  })
+  // 对话 / 造形研究院模式的产物落在当前工作区：<工作区>/<projectsDir>/<项目名>/
+  // （母文件夹只承载工作台生成、素材库与设置；对话生图后复制一份到素材库备份）
+  const store = createStore({ root: cfg.projectsDir, config: cfg })
   // 生图模型解析：指定模型 → 设置里的默认模型 → 优先级最高 → 配置文件兜底
   const providers = createProviders(cfg, process.env, {
     resolveImage: ({ modelId } = {}) => pickImageModel(cfg, settingsStore.load(), modelId ?? ''),

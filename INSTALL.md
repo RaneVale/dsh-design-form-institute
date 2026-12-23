@@ -4,7 +4,7 @@
 
 - 已安装 DSH CLI（`dsh`）与 Node.js ≥ 18；
 - 已有一个可启动的 profile（默认 `web`、`headless`，或自建 `demo`）；
-- **DSH 版本：`>=0.3.0-rc.1`（即 0.3.0 及以上，含 0.3.0-rc.1 预发布版，无上限）**。插件 `version: 4.1.0` 是插件自身版本；`engines.dsh` 只声明兼容下限，按最新版 DSH 规范设计且向下兼容 0.3.0-rc.1。安装后在插件管理 / 设置页显示中文名 **「造形研究院」**（由 `locale/zh.json` 的 `meta.title` 提供；英文界面显示 `dsh-Design Form Institute`）。
+- **DSH 版本：`>=0.3.0-rc.1`（即 0.3.0 及以上，含 0.3.0-rc.1 预发布版，无上限）**。插件 `version: 4.2.0` 是插件自身版本；`engines.dsh` 只声明兼容下限，按最新版 DSH 规范设计且向下兼容 0.3.0-rc.1。安装后在插件管理 / 设置页显示中文名 **「造形研究院」**（由 `locale/zh.json` 的 `meta.title` 提供；英文界面显示 `dsh-Design Form Institute`）。
 
 查看现有 profile 与配置层：
 
@@ -59,8 +59,8 @@ dsh --profile web
 ## 方式三：tarball 离线安装
 
 ```sh
-npm pack                                         # 生成 dsh-design-form-institute-4.1.0.tgz
-dsh plugin --profile web add ./dsh-design-form-institute-4.1.0.tgz
+npm pack                                         # 生成 dsh-design-form-institute-4.2.0.tgz
+dsh plugin --profile web add ./dsh-design-form-institute-4.2.0.tgz
 ```
 
 ## 方式四：DSH Desktop 的 `desktop` profile
@@ -126,7 +126,8 @@ dsh plugin --profile web remove dsh-design-form-institute
 | 生成报 `PROVIDER_KEY_MISSING` | 设置里写的 `apiKeyEnv` 环境变量未在 DSH 运行环境中设置；设置后重启 DSH |
 | 生成成功但素材库看不到 | 点素材库页签右上角「刷新」；确认母文件夹有写入权限；素材索引在 `<母文件夹>/library/index.json` |
 | 母文件夹在哪 / 想换位置 | 没有默认路径：在「造形研究院 → 设置 → 母文件夹（手动设置）」填写绝对路径并保存，只设一次长期生效；换位置直接改路径再保存即可（旧文件不会自动搬迁）。设置存在 `$DSH_HOME/design-form-institute/settings.json` |
-| 提示「找不到母文件夹」/「尚未设置母文件夹」 | 已保存的母文件夹被删除、移动或不可写（如挂载盘未就绪），或从未设置；到「设置」重新填写一个存在的路径并保存，插件会自动创建文件夹。此状态下对话 `pd_image_generate` 返回 `LIBRARY_NOT_FOUND` / `LIBRARY_NOT_SET`，不会回退到任何默认目录 |
+| 提示「找不到母文件夹」/「尚未设置母文件夹」 | 已保存的母文件夹被删除、移动或不可写（如挂载盘未就绪），或从未设置；到「设置」重新填写一个存在的路径并保存，插件会自动创建文件夹。此状态下「图片工作台」无法生成（返回 `LIBRARY_NOT_FOUND` / `LIBRARY_NOT_SET`）；对话模式 `pd_image_generate` 仍会把图片存到当前工作区的项目目录，只是跳过复制到素材库，并在结果里返回 `backupStatus` 提示，不会回退到任何默认目录 |
+| 素材库里的图和对话生成的图重复 | 正常现象：对话模式在工作区 `projects/<项目名>/` 里工作，素材库是母文件夹下的独立文件夹；对话生图后会把图片复制一份到 `library/chat/<项目名>/`，所以两边各有一份相同文件 |
 | 保存母文件夹报 `INVALID_LIBRARY_DIR` | 路径必须是绝对路径（`/root/...` 或 `D://...`），且插件进程有权限创建 / 写入该目录 |
 | 安装后报 `engines.dsh` 不满足 | 本包要求 DSH `>=0.3.0-rc.1`；请升级 DSH 到 0.3.0-rc.1 及以上。若确需在更低版本运行，可在该 profile 的 `compatibility.json` 中授予精确版本豁免（0.2.x 未提供中文显示名元数据，需自行承担兼容风险） |
 | `--dump-config` 中看不到本插件层但安装成功 | 检查 `skippedBundles` 报告：DSH 版本低于 `0.3.0-rc.1`，或 profile 中其他 bundle 的约束不满足时整层会被跳过 |

@@ -377,7 +377,7 @@ export function registerTools(ctx, config, store, deps = {}) {
   // 可替换 provider 工具
   register({
     name: 'pd_image_generate',
-    description: 'S5 效果图生成（可替换 provider，按工作台设置的模型优先级选模型）；图片落在项目目录 05_效果图/ 内并自动备份到素材库；预算硬上限保护，未配置时诚实返回 PROVIDER_NOT_CONFIGURED。',
+    description: 'S5 效果图生成（可替换 provider，按工作台设置的模型优先级选模型）；图片落在当前工作区项目目录 05_效果图/ 内；若母文件夹可用，会复制一份到素材库备份（工作区与素材库是两个独立文件夹，个别文件会重复）；预算硬上限保护，未配置时诚实返回 PROVIDER_NOT_CONFIGURED。',
     parameters: {
       type: 'object',
       properties: {
@@ -396,13 +396,6 @@ export function registerTools(ctx, config, store, deps = {}) {
       required: ['project', 'prompt', 'outputPath'],
     },
     async execute(args) {
-      // 母文件夹须已在「设置」里手动指定且可访问；未设置 / 找不到时诚实报错，不落盘
-      if (deps.library && typeof deps.library.resolve === 'function') {
-        const info = deps.library.resolve()
-        if (!info.ok) {
-          return { ok: false, error: info.status === 'not-set' ? 'LIBRARY_NOT_SET' : 'LIBRARY_NOT_FOUND', message: info.message }
-        }
-      }
       const budget = store.getBudget(args.project)
       const guard = budgetCheck(budget, config)
       if (!guard.ok) return { ok: false, error: 'BUDGET_EXCEEDED', reasons: guard.reasons }
@@ -429,34 +422,43 @@ export function registerTools(ctx, config, store, deps = {}) {
 
       store.consumeBudget(args.project, 'images')
 
-      // 对话 / 工作流产出：自动备份一份到素材库（library/chat/<项目目录>/...）
+      // 对话 / 工作流产物：落在当前工作区项目目录；母文件夹可用时复制一份到素材库
+      // library/chat/<项目名>/...（素材库与工作区相互独立，允许个别文件重复）
       const backups = []
+      let backupStatus = 'ready'
+      let backupMessage = ''
       if (deps.library && Array.isArray(result.images)) {
-        const projectFolder = basename(projectDir)
-        for (const img of result.images) {
-          if (!img.saved || !img.outputPath) continue
-          try {
-            const rel = relative(projectDir, img.outputPath)
-            const entry = deps.library.addAsset({
-              absFile: img.outputPath,
-              copyTo: join(deps.library.assetsRoot, 'chat', projectFolder, dirname(rel)),
-              source: 'chat',
-              group: projectFolder,
-              project: args.project,
-              prompt: args.prompt,
-              negativePrompt,
-              model: result.model ?? '',
-              provider: result.provider ?? '',
-              aspect: aspect ?? '',
-              resolution: resolution ?? '',
-              seed: args.seed ?? null,
-              note: '对话 / 工作流产出，自动备份到素材库',
-            })
-            backups.push(entry)
-          } catch { /* 单张备份失败不影响生成结果 */ }
+        const info = typeof deps.library.resolve === 'function' ? deps.library.resolve() : { ok: true, status: 'ready', library: deps.library, message: '' }
+        if (!info.ok) {
+          backupStatus = info.status
+          backupMessage = `${info.message}；本次图片已保存到工作区项目目录，未复制到素材库`
+        } else {
+          const projectFolder = basename(projectDir)
+          for (const img of result.images) {
+            if (!img.saved || !img.outputPath) continue
+            try {
+              const rel = relative(projectDir, img.outputPath)
+              const entry = info.library.addAsset({
+                absFile: img.outputPath,
+                copyTo: join(info.library.assetsRoot, 'chat', projectFolder, dirname(rel)),
+                source: 'chat',
+                group: projectFolder,
+                project: args.project,
+                prompt: args.prompt,
+                negativePrompt,
+                model: result.model ?? '',
+                provider: result.provider ?? '',
+                aspect: aspect ?? '',
+                resolution: resolution ?? '',
+                seed: args.seed ?? null,
+                note: '造形研究院模式对话产出，复制一份备份到素材库（与工作区文件重复）',
+              })
+              backups.push(entry)
+            } catch { /* 单张备份失败不影响生成结果 */ }
+          }
         }
       }
-      return { ...result, projectDir, backups }
+      return { ...result, projectDir, backups, backupStatus, backupMessage }
     },
   })
 
