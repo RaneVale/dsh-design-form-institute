@@ -52,7 +52,12 @@ for (const [v, expected] of Object.entries(COMPAT_MATRIX)) {
   check(satisfiesMin(v, pkg.engines?.dsh) === expected, `DSH 兼容性矩阵不符: ${v}`)
   check((compareSemver(v, FLOOR) >= 0) === expected, `DSH 基线比较不符: ${v}`)
 }
-info.push(`manifest: ${pkg.name}@${pkg.version}, dshCompatibility=${pkg.engines?.dsh}, files=${pkg.files.length}`)
+const changelog = readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8')
+check(changelog.includes(`## ${pkg.version}\n`), `CHANGELOG.md 缺少当前版本条目: ## ${pkg.version}`)
+check(['小变动', '中变动', '大变动'].every((k) => changelog.includes(k)), 'CHANGELOG.md 缺少版本递增规则说明（小变动/中变动/大变动）')
+const versionHeadings = [...changelog.matchAll(/^## (\d+\.\d+\.\d+)\s*$/gm)].map((m) => m[1])
+check(new Set(versionHeadings).size === versionHeadings.length, 'CHANGELOG.md 存在重复的版本条目')
+info.push(`manifest: ${pkg.name}@${pkg.version}, dshCompatibility=${pkg.engines?.dsh}, files=${pkg.files.length}, changelogVersions=${versionHeadings.length}`)
 
 // 2. JS 语法
 const jsFiles = [join(ROOT, 'index.js'), ...walk(join(ROOT, 'src'), (p) => p.endsWith('.js')),

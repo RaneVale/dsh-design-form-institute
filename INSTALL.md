@@ -4,7 +4,7 @@
 
 - 已安装 DSH CLI（`dsh`）与 Node.js ≥ 18；
 - 已有一个可启动的 profile（默认 `web`、`headless`，或自建 `demo`）；
-- **DSH 版本：`>=0.2.2-rc.1`（即 0.2.2 及以上，含 0.2.2-rc.1 预发布版，无上限）**。插件 `version: 1.0.0` 是插件自身版本；`engines.dsh` 只声明兼容下限，按最新版 DSH 规范设计且向下兼容 0.2.2。
+- **DSH 版本：`>=0.2.2-rc.1`（即 0.2.2 及以上，含 0.2.2-rc.1 预发布版，无上限）**。插件 `version: 1.0.1` 是插件自身版本；`engines.dsh` 只声明兼容下限，按最新版 DSH 规范设计且向下兼容 0.2.2。
 
 查看现有 profile 与配置层：
 
@@ -53,8 +53,8 @@ dsh --profile web
 ## 方式三：tarball 离线安装
 
 ```sh
-npm pack                                         # 生成 dsh-product-design-workflow-1.0.0.tgz
-dsh plugin --profile web add ./dsh-product-design-workflow-1.0.0.tgz
+npm pack                                         # 生成 dsh-product-design-workflow-1.0.1.tgz
+dsh plugin --profile web add ./dsh-product-design-workflow-1.0.1.tgz
 ```
 
 ## 方式四：DSH Desktop 的 `desktop` profile

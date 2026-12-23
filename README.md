@@ -6,7 +6,7 @@
 
 > **纯 ESM JavaScript · 零构建步骤 · 零第三方运行时依赖** — 从 GitHub 直接安装无需 `allowBuilds` 授权。
 
-**插件版本：`1.0.0`** · **DSH 兼容性：`>=0.2.2-rc.1`（0.2.2 及以上全部版本）**
+**插件版本：`1.0.1`** · **DSH 兼容性：`>=0.2.2-rc.1`（0.2.2 及以上全部版本）**
 
 ---
 
@@ -16,7 +16,7 @@
 
 | 字段 | 取值 | 说明 |
 |---|---|---|
-| `version` | `1.0.0` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
+| `version` | `1.0.1` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
 | `engines.dsh` | `>=0.2.2-rc.1` | DSH 运行时版本下限；无上限，新版 DSH 自动兼容 |
 | `engines.node` | `>=18` | Node.js 最低版本 |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 不声明 | 避免与 `engines.dsh` 形成双重约束 |
@@ -29,7 +29,7 @@
 - 不 import `@deepseek-ai/dsh*` 内部实现，不设定 `engines.dsh` 上限，因此 DSH 升级不会锁死本插件；
 - 若未来必须使用更高版本才有的能力，须带降级分支，使 `0.2.2` 仍可完整运行；只有确实要放弃 `0.2.2` 时才提高下限，并以插件主版本升级 + `CHANGELOG.md` 说明。
 
-发布新版本时：改 `package.json` 的 `version` 与 `src/config.js` 的 `PLUGIN_VERSION`（`npm run check` 与 `npm test` 会校验两者一致及兼容性矩阵），更新 [CHANGELOG.md](./CHANGELOG.md)，并在 GitHub 打 `v<version>` tag。
+**版本递增规则（每次修改必升版）**：起始 `1.0.0`，小变动改末位（`1.0.0` → `1.0.1`），中变动改小数点后第一位（`1.0.1` → `1.1.0`），大变动改小数点前（`1.1.0` → `2.0.0`）。每次改动都要同步 `package.json` 的 `version`、`src/config.js` 的 `PLUGIN_VERSION`、[CHANGELOG.md](./CHANGELOG.md) 条目，推送 `main` 并打 `v<version>` tag 与 Release；`npm run check` 会校验版本一致性、CHANGELOG 条目与兼容性矩阵。
 
 ---
 

@@ -11,7 +11,7 @@ DSH 官方文档《打包与安装插件》明确指出：从 GitHub 安装（`d
 - `cordis.patch.yml` 仅插入一行 `id: dsh-product-design-workflow`，`name: dsh-product-design-workflow`；
 - `engines.dsh: ">=0.2.2-rc.1"`：按最新 DSH 规范设计，兼容 0.2.2 及以上全部版本（无上限）；下限含 `0.2.2-rc.1` 是为了兼容本机预发布运行时（SemVer 中 `0.2.2-rc.1 < 0.2.2`）。按 `@deepseek-ai/dsh-app-boot` 规则，不满足时整层会被跳过并列入 `skippedBundles`，`npm run check` 与 `tests/compatibility.test.js` 持续校验兼容性矩阵；
 - 不声明 `@deepseek-ai/dsh*` peer 范围，避免与 `engines.dsh` 形成双重约束；不 import `@deepseek-ai/dsh*` 内部实现，仅使用 0.2.2 已存在的稳定核心服务，确保新版 DSH 不锁死本插件；
-- `version: 1.0.0` 是插件自身 SemVer，与 DSH 运行时版本无关，在 `src/config.js` 的 `PLUGIN_VERSION` 中同步并由 `npm run check` 校验一致。
+- `version: 1.0.1` 是插件自身 SemVer，与 DSH 运行时版本无关，在 `src/config.js` 的 `PLUGIN_VERSION` 中同步并由 `npm run check` 校验一致；每次修改都必须按 CHANGELOG 中的 SemVer 递增规则升版（小变动改末位、中变动改minor、大变动改major）。
 
 结果：本人执行 `dsh plugin --profile web add ./dsh-product-design-workflow` 可装；别人执行 `dsh plugin --profile web add github:Leonghuaping/dsh-product-design-workflow` 同样可装，无需构建授权。
 
