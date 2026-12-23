@@ -34,19 +34,38 @@ check(pkg.type === 'module', 'package.json 必须为 type: module')
 check(existsSync(join(ROOT, pkg.main)), `main 不存在: ${pkg.main}`)
 check(!pkg.scripts?.prepare && !pkg.scripts?.build, 'GitHub 安装必须无 build/prepare 脚本')
 check(!pkg.dependencies || Object.keys(pkg.dependencies).length === 0, '不应有第三方运行时依赖')
-check(pkg.engines?.dsh === '>=0.2.2-rc.1', 'engines.dsh 必须为 ">=0.2.2-rc.1"（兼容 0.2.2 及以上全部版本，无上限，含 0.2.2-rc.1 预发布）')
+check(pkg.engines?.dsh === '>=0.3.0-rc.1', 'engines.dsh 必须为 ">=0.3.0-rc.1"（兼容 0.3.0 及以上全部版本，无上限，含 0.3.0-rc.1 预发布）')
 check(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(pkg.version ?? ''), 'package.json.version 必须是合法 SemVer')
 check(pkg.version === PLUGIN_VERSION, `PLUGIN_VERSION (${PLUGIN_VERSION}) 与 package.json.version (${pkg.version}) 不一致`)
 for (const dep of Object.keys(pkg.peerDependencies ?? {})) {
   check(!/^@deepseek-ai\/dsh(-|$)/.test(dep), `不应声明 ${dep} peer 范围，engines.dsh 已表达 DSH 版本要求`)
 }
 for (const entry of pkg.files ?? []) {
-  check(existsSync(join(ROOT, entry)), `package.json files 中缺少路径: ${entry}`)
+  if (entry.includes('*')) {
+    const [dir, glob] = entry.split('/')
+    const matched = existsSync(join(ROOT, dir))
+      ? readdirSync(join(ROOT, dir)).filter((name) => new RegExp(`^${glob.replace(/\./g, '\\.').replace(/\*/g, '.*')}$`).test(name))
+      : []
+    check(matched.length > 0, `package.json files 中通配符未匹配到文件: ${entry}`)
+  } else {
+    check(existsSync(join(ROOT, entry)), `package.json files 中缺少路径: ${entry}`)
+  }
 }
-const FLOOR = '0.2.2-rc.1'
+// DSH 0.3.0 展示元数据：locale/en.json 为锚点，locale/zh.json 提供中文名，icon 提供图标
+const zhLocale = JSON.parse(readFileSync(join(ROOT, 'locale', 'zh.json'), 'utf8'))
+const enLocale = JSON.parse(readFileSync(join(ROOT, 'locale', 'en.json'), 'utf8'))
+check(zhLocale.meta?.title === '造形研究院', 'locale/zh.json 的 meta.title 必须为「造形研究院」')
+check(typeof zhLocale.meta?.description === 'string' && zhLocale.meta.description.length > 0, 'locale/zh.json 缺少 meta.description')
+check(typeof enLocale.meta?.title === 'string' && enLocale.meta.title.length > 0, 'locale/en.json 缺少 meta.title（DSH 0.3.0 读取本地化资源的锚点）')
+check(typeof enLocale.meta?.description === 'string' && enLocale.meta.description.length > 0, 'locale/en.json 缺少 meta.description')
+check(pkg.exports?.['./locale/*.json'] === './locale/*.json', 'exports 必须导出 ./locale/*.json')
+check(pkg.icon === 'icon.svg' && pkg.exports?.['./icon'] === './icon.svg', 'package.json 缺少 icon 或 ./icon 导出')
+check(statSync(join(ROOT, 'icon.svg')).size <= 256 * 1024, 'icon.svg 超过 256 KiB 限制')
+check((pkg.files ?? []).includes('locale/*.json') && (pkg.files ?? []).includes('icon.svg'), 'files 必须包含 locale/*.json 与 icon.svg')
+const FLOOR = '0.3.0-rc.1'
 const COMPAT_MATRIX = {
-  '0.2.1': false, '0.2.2-rc.0': false, '0.2.2-rc.1': true,
-  '0.2.2': true, '0.2.9': true, '0.3.0': true, '1.0.0': true,
+  '0.2.2': false, '0.3.0-alpha.1': false, '0.3.0-rc.0': false, '0.3.0-rc.1': true,
+  '0.3.0-rc.3': true, '0.3.0': true, '0.3.9': true, '0.4.0': true, '1.0.0': true,
 }
 for (const [v, expected] of Object.entries(COMPAT_MATRIX)) {
   check(satisfiesMin(v, pkg.engines?.dsh) === expected, `DSH 兼容性矩阵不符: ${v}`)
@@ -57,7 +76,7 @@ check(changelog.includes(`## ${pkg.version}\n`), `CHANGELOG.md 缺少当前版�
 check(['小变动', '中变动', '大变动'].every((k) => changelog.includes(k)), 'CHANGELOG.md 缺少版本递增规则说明（小变动/中变动/大变动）')
 const versionHeadings = [...changelog.matchAll(/^## (\d+\.\d+\.\d+)\s*$/gm)].map((m) => m[1])
 check(new Set(versionHeadings).size === versionHeadings.length, 'CHANGELOG.md 存在重复的版本条目')
-info.push(`manifest: ${pkg.name}@${pkg.version}, dshCompatibility=${pkg.engines?.dsh}, files=${pkg.files.length}, changelogVersions=${versionHeadings.length}`)
+info.push(`manifest: ${pkg.name}@${pkg.version}, displayName(zh)=${zhLocale.meta?.title}, dshCompatibility=${pkg.engines?.dsh}, files=${pkg.files.length}, changelogVersions=${versionHeadings.length}`)
 
 // 2. JS 语法
 const jsFiles = [join(ROOT, 'index.js'), ...walk(join(ROOT, 'src'), (p) => p.endsWith('.js')),

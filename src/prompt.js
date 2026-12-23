@@ -7,7 +7,7 @@ import { PLUGIN_VERSION } from './config.js'
 
 export function buildPromptText(config) {
   return [
-    `# 产品设计全流程插件（S0–S9） v${PLUGIN_VERSION}`,
+    `# 造形研究院 · 产品设计全流程插件（S0–S9） v${PLUGIN_VERSION}`,
     '',
     '## 模式契约（防止无模式约束时跑偏）',
     '- 本插件的完整流程由「产品设计专家模式」（Agent 预设 id: product-design-expert，由 cordis.patch.yml 声明）承载；开启该模式后，发起人发布项目即自动按 S0–S9 推进。',

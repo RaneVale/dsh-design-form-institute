@@ -1,33 +1,46 @@
-# dsh-product-design-workflow
+# 造形研究院（dsh-product-design-workflow）
 
-**产品设计全流程插件 for DeepSeek Harness（DSH）** — 按《产品设计全流程插件 — 开发要求文档 v1.1》实现。
+**造形研究院 · 产品设计全流程插件 for DeepSeek Harness（DSH）** — 按《产品设计全流程插件 — 开发要求文档 v1.1》实现。
 
 项目发起人只需输入「项目名 + 产品形态 + 意向」，工作流自动完成 **项目审视 → 风格定位 → 方向发散 → 效果图 → 内部双门盲评 → 自动返工 → 方案评审 → 修改定稿 → 交付归档**（S0–S9），发起人仅在 **门 A / 门 B / 门 C** 介入。
 
 > **纯 ESM JavaScript · 零构建步骤 · 零第三方运行时依赖** — 从 GitHub 直接安装无需 `allowBuilds` 授权。
 
-**插件版本：`1.1.0`** · **DSH 兼容性：`>=0.2.2-rc.1`（0.2.2 及以上全部版本）**
+**插件版本：`2.0.0`** · **DSH 兼容性：`>=0.3.0-rc.1`（0.3.0 及以上全部版本）** · **显示名称：造形研究院**
 
 ---
 
+## 中文显示名「造形研究院」
+
+DSH 0.3.0 起，插件管理 / 设置页读取 bundle 导出的本地化元数据，而不是直接显示英文包名。本插件随包提供：
+
+| 文件 | 作用 |
+|---|---|
+| `locale/zh.json` | `meta.title: 造形研究院` + 中文 `meta.description`，中文界面显示此名称 |
+| `locale/en.json` | `meta.title: Form Research Institute` + 英文说明；DSH 0.3.0 的 `readPluginMeta` 以 `locale/en.json` 为读取锚点，不可省略 |
+| `icon.svg` | 无文字、自包含图标（≤ 256 KiB），在浅色/深色主题下均可辨认 |
+| `package.json` | 导出 `./locale/*.json`、`./icon`，声明顶层 `icon` 字段，并把上述文件纳入 `files` |
+
+这些信息在**不激活插件代码**的情况下读取，安装后即可在插件详情与设置页看到中文名。技术包名仍为 `dsh-product-design-workflow`，以保证既有 GitHub 安装来源与 dshmarket 更新链路不中断；「产品设计专家模式」Agent 预设名称保持不变。
+
 ## 版本与 DSH 兼容性
 
-**设计基线：始终按最新版 DSH 规范设计，运行时兼容 `0.2.2` 及以上所有版本（不设上限）。**
+**设计基线：按最新版 DSH 规范设计，运行时兼容 `0.3.0-rc.1` 及以上所有版本（不设上限）。**
 
 | 字段 | 取值 | 说明 |
 |---|---|---|
-| `version` | `1.1.0` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
-| `engines.dsh` | `>=0.2.2-rc.1` | DSH 运行时版本下限；无上限，新版 DSH 自动兼容 |
+| `version` | `2.0.0` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
+| `engines.dsh` | `>=0.3.0-rc.1` | DSH 运行时版本下限；无上限，新版 DSH 自动兼容 |
 | `engines.node` | `>=18` | Node.js 最低版本 |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 不声明 | 避免与 `engines.dsh` 形成双重约束 |
 
-**为什么下限写 `>=0.2.2-rc.1` 而不是 `>=0.2.2`？**
-按 SemVer，`0.2.2-rc.1 < 0.2.2`，写 `>=0.2.2` 会把 `0.2.2` 的预发布版（含本机 DSH `0.2.2-rc.1`）排除在外；`>=0.2.2-rc.1` 同时覆盖 `0.2.2-rc.1`、`0.2.2` 正式版及所有更高版本。DSH 在 `engines.dsh` 不满足时会跳过整个组合包（列入 `skippedBundles`），除非用户在 `compatibility.json` 做精确版本豁免。
+**为什么下限写 `>=0.3.0-rc.1` 而不是 `>=0.3.0`？**
+按 SemVer，`0.3.0-rc.1 < 0.3.0`，写 `>=0.3.0` 会把 0.3.0 的预发布版排除在外；`>=0.3.0-rc.1` 同时覆盖 `0.3.0-rc.1`、`0.3.0-rc.3`、`0.3.0` 正式版及所有更高版本。DSH 在 `engines.dsh` 不满足时会跳过整个组合包（列入 `skippedBundles`），除非用户在 `compatibility.json` 做精确版本豁免。
 
-**向后兼容承诺（每次迭代遵守）**
-- 新功能按最新 DSH 官方文档设计，但只依赖 `0.2.2` 已存在的稳定核心服务（`ctx.tools.register`、`ctx.systemPrompt.section`、`ctx.on('dispose')`、内置 `ask_user_question` 与 `workflow-engine`）；
+**兼容性承诺（每次迭代遵守）**
+- 新功能按最新 DSH 官方文档设计，只依赖 `0.3.0` 已提供的稳定核心服务（`ctx.tools.register`、`ctx.systemPrompt.section`、`ctx.on('dispose')`、内置 `ask_user_question` 与 `workflow-engine`）；
 - 不 import `@deepseek-ai/dsh*` 内部实现，不设定 `engines.dsh` 上限，因此 DSH 升级不会锁死本插件；
-- 若未来必须使用更高版本才有的能力，须带降级分支，使 `0.2.2` 仍可完整运行；只有确实要放弃 `0.2.2` 时才提高下限，并以插件主版本升级 + `CHANGELOG.md` 说明。
+- 若未来必须使用更高版本才有的能力，须带降级分支，使 `0.3.0-rc.1` 仍可完整运行；只有确实要放弃 `0.3.0` 时才提高下限，并以插件主版本升级 + `CHANGELOG.md` 说明。
 
 **版本递增规则（每次修改必升版）**：起始 `1.0.0`，小变动改末位（`1.0.0` → `1.0.1`），中变动改小数点后第一位（`1.0.1` → `1.1.0`），大变动改小数点前（`1.1.0` → `2.0.0`）。每次改动都要同步 `package.json` 的 `version`、`src/config.js` 的 `PLUGIN_VERSION`、[CHANGELOG.md](./CHANGELOG.md) 条目，推送 `main` 并打 `v<version>` tag 与 Release；`npm run check` 会校验版本一致性、CHANGELOG 条目与兼容性矩阵。
 
@@ -149,7 +162,10 @@ dsh plugin --profile web add github:Leonghuaping/dsh-product-design-workflow
 
 ```text
 ├── index.js                  apply(ctx) 插件入口
-├── cordis.patch.yml          DSH bundle patch（单行插入）
+├── cordis.patch.yml          DSH bundle patch（bundle + 产品设计专家模式 preset 两行）
+├── locale/zh.json            中文显示名「造形研究院」与说明
+├── locale/en.json            英文显示名（DSH 0.3.0 本地化资源锚点）
+├── icon.svg                  插件图标
 ├── package.json              dsh.bundle manifest
 ├── src/                      确定性规则、状态、provider、工具、技能注入、提示词
 ├── skills/                   11 个 SKILL.md（项目审视、简报、DNA、草图、DFM、审美、报告、修改单、提案、交接、门禁）

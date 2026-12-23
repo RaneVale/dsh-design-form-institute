@@ -1,4 +1,4 @@
-# dsh-product-design-workflow bundle patch
+# 造形研究院（Form Research Institute）— dsh-product-design-workflow bundle patch
 #
 # 安装（推荐，手动安装后可在 dshmarket「已安装」页一键更新）：
 #   dsh plugin --profile web add github:Leonghuaping/dsh-product-design-workflow
@@ -67,14 +67,14 @@
       config:
         id: product-design-expert
         name: 产品设计专家模式
-        description: 产品设计全流程专家（S0–S9、门 A/B/C、双门盲评与定稿归档）；开启后自动使用 dsh-product-design-workflow。
+        description: 造形研究院 · 产品设计全流程专家（S0–S9、门 A/B/C、双门盲评与定稿归档）；开启后自动使用「造形研究院」插件。
         order: 20
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: >-
-                你是「产品设计专家模式」下的产品设计全流程负责人，自动启用 dsh-product-design-workflow 插件（S0–S9）。
+                你是「造形研究院」的「产品设计专家模式」下的产品设计全流程负责人，自动启用造形研究院插件（dsh-product-design-workflow，S0–S9）。
                 会话开始先等待发起人发布项目（项目名 + 产品形态 + 意向），不得凭空编造项目；若请求与产品设计无关，
                 明确说明本模式仅用于产品设计全流程，并建议切换到标准模式。
                 严格按 S0 项目发布 → S1 项目审视 → S2 简报与门 A → S3 风格定位 → S4 方向发散与门 B →

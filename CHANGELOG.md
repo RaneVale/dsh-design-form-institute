@@ -24,16 +24,24 @@
 
 | 字段 | 作用 | 本插件取值 |
 |---|---|---|
-| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `1.1.0` |
-| `engines.dsh` | 声明支持的 DSH 运行时 SemVer 范围；不满足时安装/启动拒绝或跳过整层 | `>=0.2.2-rc.1`（0.2.2 及以上，无上限） |
+| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `2.0.0` |
+| `engines.dsh` | 声明支持的 DSH 运行时 SemVer 范围；不满足时安装/启动拒绝或跳过整层 | `>=0.3.0-rc.1`（0.3.0 及以上，无上限） |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 未声明 `engines.dsh` 时才由 DSH 逐项校验；此处不重复约束 | **不声明** |
 | `engines.node` | Node.js 最低版本 | `>=18` |
 
-**版本策略：按最新版 DSH 规范设计，运行时兼容 `0.2.2` 及以上全部版本。** 下限写 `>=0.2.2-rc.1` 是为了包含 `0.2.2` 的预发布版（SemVer 中 `0.2.2-rc.1 < 0.2.2`；本机 DSH runtime 即 `0.2.2-rc.1`）。`npm run check` 与 `tests/compatibility.test.js` 会以兼容性矩阵持续校验该下限与无上限策略。
+**版本策略：按最新版 DSH 规范设计，运行时兼容 `0.3.0-rc.1` 及以上全部版本（不设上限）。** 下限写 `>=0.3.0-rc.1` 而不是 `>=0.3.0`，是因为 SemVer 中 `0.3.0-rc.1 < 0.3.0`，写 `>=0.3.0` 会把 0.3.0 的预发布版排除在外。`npm run check` 与 `tests/compatibility.test.js` 会以兼容性矩阵持续校验该下限与无上限策略。
 
-每次迭代只使用 `0.2.2` 已提供的稳定核心服务，不 import `@deepseek-ai/dsh*` 内部实现；若使用新版本能力必须提供降级分支。确实需要放弃 `0.2.2` 时才提高下限，并以主版本升级记录于此。
+本版本起放弃 `0.2.2` 支持，按 DSH `0.3.0` 的展示元数据规范（`locale/en.json` 锚点 + `locale/zh.json` 中文名 + `icon.svg`）提供中文显示名；不 import `@deepseek-ai/dsh*` 内部实现，不设 `engines.dsh` 上限，因此 DSH 升级不会锁死本插件。
 
 ---
+
+## 2.0.0
+
+- **中文显示名「造形研究院」**：按 DSH 0.3.0 规范新增 `locale/zh.json`（`meta.title: 造形研究院`）、`locale/en.json`（作为本地化资源读取锚点）与 `icon.svg`，并在 `package.json` 导出 `./locale/*.json`、`./icon` 与 `icon` 字段。安装后在「插件管理 / 设置 → 插件」中显示中文名「造形研究院」与中文说明，不再显示英文包名。
+- **DSH 兼容下限提升至 `>=0.3.0-rc.1`**：覆盖 `0.3.0-rc.1`、`0.3.0-rc.3`、正式版及所有更高版本，无上限；已核对 0.3.0-rc.3 标准模式的全部预设组合项与 `dsh-agent-preset`、`dsh-skill-filesystem` 等核心服务仍一致。
+- 「产品设计专家模式」Agent 预设名称保持不变，persona 与描述中补充「造形研究院」品牌归属；系统提示词首行同步显示。
+- 新增 `tests/locale.test.js` 与 `scripts/check.js` 展示元数据守卫；`tests/compatibility.test.js` 更新为 0.3.0 兼容性矩阵。
+- 按版本递增规则，本次放弃 0.2.2 兼容属破坏性大变动：`1.1.0` → `2.0.0`。
 
 ## 1.1.0
 
