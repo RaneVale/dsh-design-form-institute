@@ -1,0 +1,150 @@
+# dsh-product-design-workflow
+
+**产品设计全流程插件 for DeepSeek Harness（DSH）** — 按《产品设计全流程插件 — 开发要求文档 v1.1》实现。
+
+项目发起人只需输入「项目名 + 产品形态 + 意向」，工作流自动完成 **项目审视 → 风格定位 → 方向发散 → 效果图 → 内部双门盲评 → 自动返工 → 方案评审 → 修改定稿 → 交付归档**（S0–S9），发起人仅在 **门 A / 门 B / 门 C** 介入。
+
+> **纯 ESM JavaScript · 零构建步骤 · 零第三方运行时依赖** — 从 GitHub 直接安装无需 `allowBuilds` 授权。
+
+**插件版本：`1.0.0`** · **DSH 兼容性：`>=0.2.2-rc.1`（0.2.2 及以上全部版本）**
+
+---
+
+## 版本与 DSH 兼容性
+
+**设计基线：始终按最新版 DSH 规范设计，运行时兼容 `0.2.2` 及以上所有版本（不设上限）。**
+
+| 字段 | 取值 | 说明 |
+|---|---|---|
+| `version` | `1.0.0` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
+| `engines.dsh` | `>=0.2.2-rc.1` | DSH 运行时版本下限；无上限，新版 DSH 自动兼容 |
+| `engines.node` | `>=18` | Node.js 最低版本 |
+| `peerDependencies["@deepseek-ai/dsh*"]` | 不声明 | 避免与 `engines.dsh` 形成双重约束 |
+
+**为什么下限写 `>=0.2.2-rc.1` 而不是 `>=0.2.2`？**
+按 SemVer，`0.2.2-rc.1 < 0.2.2`，写 `>=0.2.2` 会把 `0.2.2` 的预发布版（含本机 DSH `0.2.2-rc.1`）排除在外；`>=0.2.2-rc.1` 同时覆盖 `0.2.2-rc.1`、`0.2.2` 正式版及所有更高版本。DSH 在 `engines.dsh` 不满足时会跳过整个组合包（列入 `skippedBundles`），除非用户在 `compatibility.json` 做精确版本豁免。
+
+**向后兼容承诺（每次迭代遵守）**
+- 新功能按最新 DSH 官方文档设计，但只依赖 `0.2.2` 已存在的稳定核心服务（`ctx.tools.register`、`ctx.systemPrompt.section`、`ctx.on('dispose')`、内置 `ask_user_question` 与 `workflow-engine`）；
+- 不 import `@deepseek-ai/dsh*` 内部实现，不设定 `engines.dsh` 上限，因此 DSH 升级不会锁死本插件；
+- 若未来必须使用更高版本才有的能力，须带降级分支，使 `0.2.2` 仍可完整运行；只有确实要放弃 `0.2.2` 时才提高下限，并以插件主版本升级 + `CHANGELOG.md` 说明。
+
+发布新版本时：改 `package.json` 的 `version` 与 `src/config.js` 的 `PLUGIN_VERSION`（`npm run check` 与 `npm test` 会校验两者一致及兼容性矩阵），更新 [CHANGELOG.md](./CHANGELOG.md)，并在 GitHub 打 `v<version>` tag。
+
+---
+
+## 一键安装
+
+### 别人从 GitHub 安装（推荐，分享给他人）
+
+```sh
+# 仓库地址：https://github.com/Leonghuaping/dsh-product-design-workflow
+dsh plugin --profile web add github:Leonghuaping/dsh-product-design-workflow
+```
+
+可锁定 commit 保证可复现：
+
+```sh
+dsh plugin --profile web add github:Leonghuaping/dsh-product-design-workflow#<commit-sha>
+```
+
+### 本人本地安装（开发 / 未推送时）
+
+```sh
+# 在本仓库目录执行
+dsh plugin --profile web add ./
+# 或指定绝对路径
+dsh plugin --profile demo add /abs/path/to/dsh-product-design-workflow
+```
+
+验证层已挂载：
+
+```sh
+dsh --profile web --dump-config   # 应看到 "# == dsh-product-design-workflow" 层
+dsh --profile web                 # 启动 DSH
+```
+
+> 若你使用 DSH Desktop，其 `desktop` profile 由桌面应用管理，公开 CLI 不能直接修改它；请用 Desktop 的插件管理界面安装 GitHub 仓库，或新开一个 CLI 管理的 profile（如 `web` / `demo`）运行插件。详见 [INSTALL.md](./INSTALL.md)。
+
+---
+
+## 使用方法
+
+在 DSH 会话中说：
+
+```text
+发布项目：项目名「Aurora Desk Lamp」，台式护眼台灯，3 张意向图（极简、柔和铝质感、隐藏光源），
+现款为圆柱底座单臂，新增无线充电底座，硬约束：中端成本、禁用高反光镜面。
+```
+
+根 agent 会按 S0–S9 推进，并在三道门用内置 `ask_user_question` 收集决策：
+
+| 门 | 阶段 | 发起人只做 | 提问量 |
+|---|---|---|---|
+| A | S2 | 确认审视卡 + 简报卡 + 改造范围 | 有图无冲突 **0 题**；冲突 ≤3 题 |
+| B | S4 | 选 1 个方向 / 全要 / 否决 | 0 题（选方向不算提问） |
+| C | S7 | 通过 / 改这里 / 重做 | 0 题 |
+
+## 配置图像生成 / VLM / 检索 provider
+
+默认 `type: none`，工具会如实返回 `PROVIDER_NOT_CONFIGURED`，**不伪造图片、评分或调研来源**。
+在 profile 的 `cordis.patch.yml`（或本包 patch 的 config 覆盖）中配置：
+
+```yaml
+- id: dsh-product-design-workflow
+  name: dsh-product-design-workflow
+  config:
+    providers:
+      imageGenerate:
+        type: openai
+        endpoint: https://your-image-api/v1/images/generations
+        apiKeyEnv: YOUR_IMAGE_API_KEY
+        model: gpt-image-1
+        timeoutMs: 120000
+      vlmAnalyze:
+        type: openai
+        endpoint: https://your-vlm-api/v1/chat/completions
+        apiKeyEnv: YOUR_VLM_API_KEY
+        model: gpt-4o-mini
+        timeoutMs: 90000
+      webResearch:
+        type: custom
+        endpoint: https://your-search-api/search
+        apiKeyEnv: YOUR_SEARCH_API_KEY
+        timeoutMs: 30000
+```
+
+换 provider 只改配置，不改工作流、技能或规则代码。评审官必须能看图（VLM），否则审美门失效。
+
+---
+
+## 目录一览
+
+```text
+├── index.js                  apply(ctx) 插件入口
+├── cordis.patch.yml          DSH bundle patch（单行插入）
+├── package.json              dsh.bundle manifest
+├── src/                      确定性规则、状态、provider、工具、技能注入、提示词
+├── skills/                   11 个 SKILL.md（项目审视、简报、DNA、草图、DFM、审美、报告、修改单、提案、交接、门禁）
+├── workflows/                S0–S9 四段工作流脚本
+├── subagents/                8 个角色定义（含盲评边界与模型路由）
+├── schemas/                  12 个 JSON Schema（§10.3 实现契约）
+├── presets/                  可选能力检查片段
+├── docs/                     原始需求文档、架构与验收映射
+├── examples/                 样例项目
+└── tests/                    单元测试与模拟宿主加载测试
+```
+
+## 自检
+
+```sh
+npm run check   # 语法、frontmatter、JSON Schema、YAML、files 清单、工作流脚本
+npm test        # 确定性规则 + 模拟 Cordis 宿主加载
+npm pack --dry-run
+```
+
+详细安装排障见 [INSTALL.md](./INSTALL.md)，验收映射见 [docs/acceptance.md](./docs/acceptance.md)。
+
+## 许可
+
+MIT
