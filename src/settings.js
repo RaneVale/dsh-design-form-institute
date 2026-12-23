@@ -1,12 +1,13 @@
 /**
- * 工作台设置：默认喜好 + 生图模型 API 列表（含优先级）。
+ * 工作台设置：母文件夹（手动设置）+ 默认喜好 + 生图模型 API 列表（含优先级）。
  *
- * 持久化在母文件夹的 settings.json（原子写入）。只保存配置字段名与模型标识，
- * 不保存任何 API Key 明文——密钥通过 apiKeyEnv 指向环境变量。
+ * 持久化在插件数据目录 settings.json（$DSH_HOME/design-form-institute/settings.json，
+ * 与用户手动指定的母文件夹无关，切换 / 清空母文件夹不会丢设置；原子写入）。
+ * 只保存配置字段名与模型标识，不保存任何 API Key 明文——密钥通过 apiKeyEnv 指向环境变量。
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { join } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
 
 export const ASPECTS = Object.freeze(['1:1', '4:3', '3:4', '16:9', '9:16'])
 export const RESOLUTIONS = Object.freeze(['1K', '2K'])
@@ -78,9 +79,23 @@ export function normalizeModel(input = {}, seen = new Set()) {
   return { id, label, type, endpoint, apiKeyEnv, model, timeoutMs, priority, enabled }
 }
 
-export function createSettingsStore({ libraryDir, now = () => new Date() } = {}) {
-  if (!libraryDir) throw new Error('createSettingsStore: 缺少 libraryDir')
-  const file = join(libraryDir, 'settings.json')
+/** 母文件夹路径：只接受留空（未设置）或绝对路径；不再有任何默认路径。 */
+export function normalizeLibraryDir(input) {
+  if (input == null) return ''
+  if (typeof input !== 'string') throw new Error('母文件夹路径必须是字符串')
+  const trimmed = input.trim()
+  if (!trimmed) return ''
+  if (trimmed.includes('\0')) throw new Error('母文件夹路径包含非法字符')
+  if (!isAbsolute(trimmed)) {
+    throw new Error('母文件夹路径必须是绝对路径（例如 /root/design-output 或 D:\\design-output）')
+  }
+  return resolve(trimmed)
+}
+
+export function createSettingsStore({ dataDir, now = () => new Date() } = {}) {
+  if (!dataDir) throw new Error('createSettingsStore: 缺少 dataDir（插件数据目录）')
+  const dir = resolve(dataDir)
+  const file = join(dir, 'settings.json')
 
   function loadRaw() {
     if (!existsSync(file)) return null
@@ -95,23 +110,26 @@ export function createSettingsStore({ libraryDir, now = () => new Date() } = {})
     const raw = loadRaw() ?? {}
     let preferences
     try { preferences = normalizePreferences(raw.preferences) } catch { preferences = { ...DEFAULT_PREFERENCES } }
+    let libraryDir = ''
+    try { libraryDir = normalizeLibraryDir(raw.libraryDir) } catch { libraryDir = '' }
     const models = []
     const seen = new Set()
     for (const m of Array.isArray(raw.imageModels) ? raw.imageModels : []) {
       try { models.push(normalizeModel(m, seen)) } catch { /* 忽略损坏条目 */ }
     }
-    return { version: 1, preferences, imageModels: models, updatedAt: raw.updatedAt ?? null }
+    return { version: 1, libraryDir, preferences, imageModels: models, updatedAt: raw.updatedAt ?? null }
   }
 
   function save(next) {
     const seen = new Set()
     const data = {
       version: 1,
+      libraryDir: normalizeLibraryDir(next.libraryDir),
       preferences: normalizePreferences(next.preferences),
       imageModels: (Array.isArray(next.imageModels) ? next.imageModels : []).map((m) => normalizeModel(m, seen)),
       updatedAt: now().toISOString(),
     }
-    mkdirSync(libraryDir, { recursive: true })
+    mkdirSync(dir, { recursive: true })
     const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
     writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', 'utf8')
     renameSync(tmp, file)
@@ -121,13 +139,14 @@ export function createSettingsStore({ libraryDir, now = () => new Date() } = {})
   function update(patch = {}) {
     const current = load()
     const next = {
+      libraryDir: patch.libraryDir !== undefined ? patch.libraryDir : current.libraryDir,
       preferences: patch.preferences ? { ...current.preferences, ...patch.preferences } : current.preferences,
       imageModels: Array.isArray(patch.imageModels) ? patch.imageModels : current.imageModels,
     }
     return save(next)
   }
 
-  return { file, load, save, update }
+  return { file, dataDir: dir, load, save, update }
 }
 
 /**

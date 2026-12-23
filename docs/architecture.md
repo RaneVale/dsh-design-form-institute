@@ -12,7 +12,7 @@ DSH 官方文档《打包与安装插件》明确指出：从 GitHub 安装（`d
 - `engines.dsh: ">=0.3.0-rc.1"`：按最新 DSH 规范设计，兼容 0.3.0 及以上全部版本（无上限）；下限含 `0.3.0-rc.1` 是为了兼容 0.3.0 预发布运行时（SemVer 中 `0.3.0-rc.1 < 0.3.0`）。按 `@deepseek-ai/dsh-app-boot` 规则，不满足时整层会被跳过并列入 `skippedBundles`，`npm run check` 与 `tests/compatibility.test.js` 持续校验兼容性矩阵；
 - 显示名称：DSH 0.3.0 的 `@deepseek-ai/dsh-app-boot` `readPluginMeta` 以 `${specifier}/locale/en.json` 为锚点扫描同目录语言文件并读取 `meta.title` / `meta.description`，同时支持顶层 `icon` 字段或 `./icon` 导出。本包导出 `./locale/*.json` 与 `./icon`，`locale/zh.json` 的 `meta.title` 为「造形研究院」（中文界面显示名）、`locale/en.json` 的 `meta.title` 为 `dsh-Design Form Institute`（英文界面显示名），不激活插件代码即可在插件管理 / 设置页显示中文名称；
 - 不声明 `@deepseek-ai/dsh*` peer 范围，避免与 `engines.dsh` 形成双重约束；不 import `@deepseek-ai/dsh*` 内部实现，仅使用 0.3.0 已存在的稳定核心服务，确保新版 DSH 不锁死本插件；
-- `version: 4.0.0` 是插件自身 SemVer，与 DSH 运行时版本无关，在 `src/config.js` 的 `PLUGIN_VERSION` 中同步并由 `npm run check` 校验一致；每次修改都必须按 CHANGELOG 中的 SemVer 递增规则升版（小变动改末位、中变动改minor、大变动改major）。
+- `version: 4.1.0` 是插件自身 SemVer，与 DSH 运行时版本无关，在 `src/config.js` 的 `PLUGIN_VERSION` 中同步并由 `npm run check` 校验一致；每次修改都必须按 CHANGELOG 中的 SemVer 递增规则升版（小变动改末位、中变动改minor、大变动改major）。
 
 结果：本人执行 `dsh plugin --profile web add ./dsh-design-form-institute` 可装；别人执行 `dsh plugin --profile web add github:RaneVale/dsh-design-form-institute` 同样可装，无需构建授权。
 
@@ -26,11 +26,11 @@ DSH 官方文档《打包与安装插件》明确指出：从 GitHub 安装（`d
 | Subagents | `subagents/*.md`（8 个角色） | 独立盲评边界与模型路由建议 |
 | 交互 | `pd_gate_questions` + `pd_record_decision` | 只由根 agent 调 `ask_user_question`，门禁出口留痕 |
 | 持久化 | `src/state.js` + `src/library.js` + `<母文件夹>/projects/<时间>_<项目名>/` | §9 目录；`safeWrite` 默认不覆盖；`state/*.json` 版本化；项目文件夹以时间+项目名命名并持久化映射 |
-| 母文件夹/素材库 | `src/library.js` | 母文件夹默认 `$DSH_HOME/design-form-institute`；`workbench/<时间>_<主题>/` 工作台批次；`library/index.json` 素材索引与 `library/{workbench,project,chat}/` 备份区 |
+| 母文件夹/素材库 | `src/library.js` | 母文件夹由设置里手动填写（无默认路径）；`createLibraryService` 惰性解析，未设置 `not-set` / 找不到 `missing` / 可用 `ready`；`workbench/<时间>_<主题>/` 工作台批次；`library/index.json` 素材索引与 `library/{workbench,project,chat}/` 备份区 |
 | 设置/模型 | `src/settings.js` | 默认喜好 + 生图模型 API 列表与优先级（`settings.json`）；按「指定模型 → 默认 → 优先级 → 配置兜底」选模型 |
 | 工作台界面 | `client/client.js` | `sidebar.panellist` 左侧固定入口、`main` 主面板（图片工作台/素材库/设置）、`settings.section` 设置分区 |
 | 工作台 API | `src/webapi.js` | 挂在 `ctx.webServer` 的 `/dsh-design-form-institute/api/*`，宿主无 webServer 时自动跳过 |
-| 配置 | `src/config.js` + `cordis.patch.yml` | 范围、矩阵、门槛、返工上限、提问上限、`libraryDir`、provider 路由、并发与预算 |
+| 配置 | `src/config.js` + `cordis.patch.yml` | 范围、矩阵、门槛、返工上限、提问上限、`projectsDir`、provider 路由、并发与预算（母文件夹不在 config 中，由工作台设置里的 `libraryDir` 手动指定，存于 `$DSH_HOME/design-form-institute/settings.json`） |
 | 数据结构 | `schemas/*.json`（12 个 JSON Schema） | §10.3 全部契约 |
 
 ## 规则确定性（§10.2 / §11）
@@ -55,7 +55,7 @@ DSH 官方文档《打包与安装插件》明确指出：从 GitHub 安装（`d
 ## 图片工作台（客户端 + HTTP API）
 
 - 客户端：`client/client.js` 经 `window.__ModuleLoader__.load` 加载，注册 `sidebar.panellist`（左侧固定入口「造形研究院」）、`main`（主面板）与 `settings.section`（设置分区）；界面只用 `react` 的 `createElement`，样式全部用宿主 `--dsw-alias-*` 主题变量，深浅主题一致。
-- 服务端：`src/webapi.js` 通过 `ctx.inject(['webServer'], ...)` 挂载 `/dsh-design-form-institute/api/{status,settings,assets,projects,generate,file}`；`POST` 校验同源 `Origin`，文件读取仅允许母文件夹内 `library|projects|workbench` 下的图片扩展名并拒绝路径穿越。
+- 服务端：`src/webapi.js` 通过 `ctx.inject(['webServer'], ...)` 挂载 6 条 `exact` 路由 `/dsh-design-form-institute/api/{status,settings,assets,projects,generate,file}`；DSH `webServer` 路由表以 path 为键、重复 path 注册会抛错，因此每个 path 只注册一条，`/settings` 的 GET/POST 在处理器内按 method 分发（其它方法 405）；`POST` 校验同源 `Origin`，文件读取仅允许母文件夹内 `library|projects|workbench` 下的图片扩展名并拒绝路径穿越。保存设置时校验母文件夹为绝对路径并尝试创建 / 确认可写，`/status`、`/assets` 等返回 `libraryReady / libraryStatus / libraryMessage`。
 - 数据流：设置页保存 `settings.json` → 工作台 `POST /generate` 或对话工具 `pd_image_generate` 都走同一个 `providers.imageGenerate`（同一套模型解析与预算/落盘逻辑）→ 文件写入 `workbench/<批次>/` 或项目 `05_效果图/` → 复制到 `library/` 备份并登记 `index.json` → 素材库只读浏览。
 
 ## Agent 预设：造形研究院

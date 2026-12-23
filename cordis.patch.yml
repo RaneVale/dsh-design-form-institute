@@ -17,8 +17,7 @@
     - id: dsh-design-form-institute
       name: dsh-design-form-institute
       config:
-        # 插件母文件夹：留空 = $DSH_HOME/design-form-institute；生成图片、项目、素材库、设置都在这里
-        libraryDir: ''
+        # 母文件夹不在这里配置：由工作台「设置」页手动填写并保存（没有默认路径，设一次长期生效）
         # 项目产物根目录（相对路径解析到母文件夹下，即 <母文件夹>/projects；也可用绝对路径）
         projectsDir: projects
         # 是否把随包 11 个 SKILL.md 安装到 $DSH_HOME/skills/<name>/SKILL.md

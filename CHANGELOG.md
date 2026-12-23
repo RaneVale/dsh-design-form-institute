@@ -24,7 +24,7 @@
 
 | 字段 | 作用 | 本插件取值 |
 |---|---|---|
-| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `4.0.0` |
+| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `4.1.0` |
 | `engines.dsh` | 声明支持的 DSH 运行时 SemVer 范围；不满足时安装/启动拒绝或跳过整层 | `>=0.3.0-rc.1`（0.3.0 及以上，无上限） |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 未声明 `engines.dsh` 时才由 DSH 逐项校验；此处不重复约束 | **不声明** |
 | `engines.node` | Node.js 最低版本 | `>=18` |
@@ -32,6 +32,18 @@
 **版本策略：按最新版 DSH 规范设计，运行时兼容 `0.3.0-rc.1` 及以上全部版本（不设上限）。** 下限写 `>=0.3.0-rc.1` 而不是 `>=0.3.0`，是因为 SemVer 中 `0.3.0-rc.1 < 0.3.0`，写 `>=0.3.0` 会把 0.3.0 的预发布版排除在外。`npm run check` 与 `tests/compatibility.test.js` 会以兼容性矩阵持续校验该下限与无上限策略。
 
 本版本起放弃 `0.2.2` 支持，按 DSH `0.3.0` 的展示元数据规范（`locale/en.json` 锚点 + `locale/zh.json` 中文名 + `icon.svg`）提供中文显示名；不 import `@deepseek-ai/dsh*` 内部实现，不设 `engines.dsh` 上限，因此 DSH 升级不会锁死本插件。
+
+---
+
+## 4.1.0
+
+- **取消母文件夹默认路径，改为手动设置一次长期生效**：不再使用 `$DSH_HOME/design-form-institute` 作为默认输出目录，也移除 `config.libraryDir`；请在「设置 → 母文件夹（手动设置）」填写绝对路径并保存（如 `/root/design-output` 或 `D://design-output`），插件保存时自动创建该文件夹，之后每次启动都沿用 `settings.json` 里的路径；
+- **路径找不到时如实提示重新指定**：已保存的母文件夹被删除、移动或不可写时，工作台 / 素材库 / 对话工具不会回退到任何默认位置，而是显示「找不到母文件夹」并提示到设置重新填写；`pd_image_generate` 返回 `LIBRARY_NOT_FOUND`（未设置时 `LIBRARY_NOT_SET`），图片工作台 `/generate` 返回 400；
+- **设置文件与母文件夹解耦**：`settings.json` 固定存放在插件数据目录 `$DSH_HOME/design-form-institute/settings.json`（只放设置，不再存放任何生成文件），更换或清空母文件夹不会丢设置；
+- **修复工作台接口 404**：DSH `webServer` 路由表以 `path` 为键，重复注册同一 path 会抛错；4.0.0 为 `/settings` 分别注册了 GET/POST 两条路由，导致 `/settings` 之后注册的 `/assets`、`/projects`、`/generate`、`/file` 全部未挂载（素材库报「请求失败（HTTP 404）」）。现每个 path 只注册一条路由，GET/POST 在处理器内按 method 分发（其它方法 405），并对单条注册失败做隔离；
+- 工作台界面：头部显示母文件夹状态（未设置 / 找不到 / 当前路径），未就绪时在顶部、图片工作台、素材库与设置页给出明确提示与「去设置」入口，生成按钮在母文件夹未就绪时不再放行；
+- 测试：新增「未设置母文件夹 → 手动保存生效 → 路径丢失提示」「每个 path 单路由注册 + 带查询串 GET /assets 200 + GET/POST 分发 + 405」等回归用例（52/52 通过）；
+- 本次属中变动（母文件夹设置方式与设置存储位置变更 + 接口修复）：`4.0.0` → `4.1.0`。
 
 ---
 

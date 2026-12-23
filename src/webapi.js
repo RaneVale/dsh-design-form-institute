@@ -2,18 +2,21 @@
  * 工作台 HTTP API（挂在 DSH webServer 上，供客户端工作台界面调用）。
  *
  * 前缀：/dsh-design-form-institute/api
- *   GET  /status    母文件夹、模型列表、默认喜好、统计
- *   GET  /settings  设置详情（默认喜好 + 生图模型列表）
- *   POST /settings  保存设置
+ *   GET  /status    母文件夹状态、模型列表、默认喜好、统计
+ *   GET  /settings  设置详情（母文件夹 + 默认喜好 + 生图模型列表）
+ *   POST /settings  保存设置（含手动设置母文件夹）
  *   GET  /assets    素材库（素材索引）
  *   GET  /projects  项目列表
  *   POST /generate  图片工作台生成
  *   GET  /file      读取素材文件（仅限母文件夹内图片）
+ *
+ * 注意：DSH webServer 的路由表以 path 为键（同一 path 只能注册一次，重复注册会抛错），
+ * 因此每个 path 只注册一条路由，GET / POST 在 handler 内按 method 分发。
  */
-import { createReadStream, existsSync, statSync } from 'node:fs'
+import { accessSync, constants, createReadStream, existsSync, mkdirSync, statSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import {
-  ASPECTS, RESOLUTIONS, sizeFor, listImageModels, enabledModelsSorted, pickImageModel,
+  ASPECTS, RESOLUTIONS, sizeFor, listImageModels, enabledModelsSorted, pickImageModel, normalizeLibraryDir,
 } from './settings.js'
 import { IMAGE_EXTS, formatStamp } from './library.js'
 
@@ -26,6 +29,8 @@ const MIME = {
   '.webp': 'image/webp',
   '.gif': 'image/gif',
 }
+
+const EMPTY_STATS = Object.freeze({ assets: 0, bySource: {}, projects: 0 })
 
 export function sendJson(res, status, data) {
   const body = JSON.stringify(data)
@@ -87,21 +92,45 @@ function badRequest(error, message, status = 400) {
   return { status, json: { ok: false, error, message } }
 }
 
+/** 检查手动指定的母文件夹：不存在则尝试创建（仅在保存设置时），并确认可写。 */
+function prepareLibraryDir(dir) {
+  mkdirSync(dir, { recursive: true })
+  const st = statSync(dir)
+  if (!st.isDirectory()) throw new Error('路径不是文件夹')
+  accessSync(dir, constants.W_OK)
+}
+
 export function createApi({ config, store, library, settingsStore, providers, version, now = () => new Date() }) {
   function currentSettings() {
-    return settingsStore ? settingsStore.load() : { preferences: {}, imageModels: [] }
+    return settingsStore ? settingsStore.load() : { libraryDir: '', preferences: {}, imageModels: [] }
+  }
+
+  function libraryInfo() {
+    if (library && typeof library.resolve === 'function') return library.resolve()
+    const ok = Boolean(library)
+    return {
+      ok,
+      status: ok ? 'ready' : 'not-set',
+      libraryDir: ok ? library.root : '',
+      library: ok ? library : null,
+      message: ok ? '' : '尚未设置母文件夹，请到「设置」填写路径并保存',
+    }
   }
 
   function statusPayload() {
     const settings = currentSettings()
     const enabled = enabledModelsSorted(config, settings)
+    const info = libraryInfo()
     return {
       ok: true,
       version,
-      libraryDir: library.root,
-      projectsRoot: library.projectsRoot,
-      workbenchRoot: library.workbenchRoot,
-      counts: library.stats(),
+      libraryDir: info.libraryDir,
+      libraryReady: info.ok,
+      libraryStatus: info.status,
+      libraryMessage: info.message,
+      projectsRoot: info.library ? info.library.projectsRoot : '',
+      workbenchRoot: info.library ? info.library.workbenchRoot : '',
+      counts: info.library ? info.library.stats() : { ...EMPTY_STATS },
       preferences: settings.preferences,
       aspects: ASPECTS,
       resolutions: RESOLUTIONS,
@@ -118,13 +147,17 @@ export function createApi({ config, store, library, settingsStore, providers, ve
 
   async function getSettings() {
     const settings = currentSettings()
+    const info = libraryInfo()
     return {
       status: 200,
       json: {
         ok: true,
         settings,
         allModels: listImageModels(config, settings),
-        libraryDir: library.root,
+        libraryDir: info.libraryDir,
+        libraryReady: info.ok,
+        libraryStatus: info.status,
+        libraryMessage: info.message,
         aspects: ASPECTS,
         resolutions: RESOLUTIONS,
       },
@@ -133,12 +166,38 @@ export function createApi({ config, store, library, settingsStore, providers, ve
 
   async function saveSettings({ body }) {
     if (!settingsStore) return badRequest('SETTINGS_UNAVAILABLE', '设置存储不可用')
+    const current = currentSettings()
+    let dir
+    try {
+      dir = normalizeLibraryDir(body?.libraryDir !== undefined ? body.libraryDir : current.libraryDir)
+    } catch (error) {
+      return badRequest('INVALID_LIBRARY_DIR', error instanceof Error ? error.message : String(error))
+    }
+    if (dir) {
+      try {
+        prepareLibraryDir(dir)
+      } catch (error) {
+        return badRequest('INVALID_LIBRARY_DIR', `母文件夹不可用：${dir}（${error instanceof Error ? error.message : String(error)}）`)
+      }
+    }
     try {
       const saved = settingsStore.save({
-        preferences: body?.preferences ?? currentSettings().preferences,
-        imageModels: Array.isArray(body?.imageModels) ? body.imageModels : currentSettings().imageModels,
+        libraryDir: dir,
+        preferences: body?.preferences ?? current.preferences,
+        imageModels: Array.isArray(body?.imageModels) ? body.imageModels : current.imageModels,
       })
-      return { status: 200, json: { ok: true, settings: saved } }
+      const info = libraryInfo()
+      return {
+        status: 200,
+        json: {
+          ok: true,
+          settings: saved,
+          libraryDir: info.libraryDir,
+          libraryReady: info.ok,
+          libraryStatus: info.status,
+          libraryMessage: info.message,
+        },
+      }
     } catch (error) {
       return badRequest('INVALID_SETTINGS', error instanceof Error ? error.message : String(error))
     }
@@ -146,20 +205,40 @@ export function createApi({ config, store, library, settingsStore, providers, ve
 
   async function assets({ query }) {
     const source = query?.source ?? ''
-    return { status: 200, json: { ok: true, assets: library.listAssets({ source }), counts: library.stats() } }
-  }
-
-  async function projects() {
+    const info = libraryInfo()
     return {
       status: 200,
       json: {
         ok: true,
-        projects: library.listProjects().map((p) => ({ name: p.name, folder: p.folder, updatedAt: p.updatedAt })),
+        libraryReady: info.ok,
+        libraryDir: info.libraryDir,
+        libraryMessage: info.message,
+        assets: info.library ? info.library.listAssets({ source }) : [],
+        counts: info.library ? info.library.stats() : { ...EMPTY_STATS },
+      },
+    }
+  }
+
+  async function projects() {
+    const info = libraryInfo()
+    return {
+      status: 200,
+      json: {
+        ok: true,
+        libraryReady: info.ok,
+        libraryMessage: info.message,
+        projects: info.library
+          ? info.library.listProjects().map((p) => ({ name: p.name, folder: p.folder, updatedAt: p.updatedAt }))
+          : [],
       },
     }
   }
 
   async function generate({ body }) {
+    const info = libraryInfo()
+    if (!info.ok) {
+      return badRequest(info.status === 'not-set' ? 'LIBRARY_NOT_SET' : 'LIBRARY_NOT_FOUND', info.message, 400)
+    }
     const settings = currentSettings()
     const prefs = settings.preferences ?? {}
     const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : ''
@@ -195,9 +274,9 @@ export function createApi({ config, store, library, settingsStore, providers, ve
       targetDir = join(projectDir, '05_效果图')
       source = 'project'
       group = projectFolder
-      backupDir = join(library.assetsRoot, 'project', projectFolder, '05_效果图')
+      backupDir = join(info.library.assetsRoot, 'project', projectFolder, '05_效果图')
     } else {
-      const batch = library.createWorkbenchBatch(title || prompt.slice(0, 16))
+      const batch = info.library.createWorkbenchBatch(title || prompt.slice(0, 16))
       targetDir = batch.dir
       source = 'workbench'
       group = batch.folder
@@ -225,7 +304,7 @@ export function createApi({ config, store, library, settingsStore, providers, ve
     for (const img of result.images ?? []) {
       if (!img.saved || !img.outputPath || !existsSync(img.outputPath)) continue
       try {
-        const entry = library.addAsset({
+        const entry = info.library.addAsset({
           absFile: img.outputPath,
           copyTo: backupDir,
           source,
@@ -264,15 +343,18 @@ export function createApi({ config, store, library, settingsStore, providers, ve
   }
 
   async function file({ query, res }) {
+    const info = libraryInfo()
     let abs = null
-    if (query?.id) {
-      const asset = library.getAsset(query.id)
-      if (asset) abs = library.resolveSafeFile(asset.file)
-    } else if (query?.path) {
-      abs = library.resolveSafeFile(query.path)
+    if (info.library) {
+      if (query?.id) {
+        const asset = info.library.getAsset(query.id)
+        if (asset) abs = info.library.resolveSafeFile(asset.file)
+      } else if (query?.path) {
+        abs = info.library.resolveSafeFile(query.path)
+      }
     }
     if (!abs) {
-      return { status: 404, json: { ok: false, error: 'NOT_FOUND', message: '素材不存在或路径不被允许' } }
+      return { status: 404, json: { ok: false, error: 'NOT_FOUND', message: '素材不存在、母文件夹未设置或路径不被允许' } }
     }
     const ext = extname(abs).toLowerCase()
     if (!IMAGE_EXTS.has(ext)) {
@@ -293,6 +375,7 @@ export function createApi({ config, store, library, settingsStore, providers, ve
 
 /**
  * 把工作台 API 挂到 DSH webServer 上。宿主没有 webServer（如 headless / sdk-minimal）时静默跳过。
+ * 每个 path 只注册一条路由（GET/POST 在 handler 内分发），单条注册失败不影响其它路由。
  * 返回 disposer 数组。
  */
 export function registerWebApi(ctx, deps) {
@@ -301,48 +384,52 @@ export function registerWebApi(ctx, deps) {
   if (!webServer || typeof webServer.register !== 'function') return disposers
   const api = createApi(deps)
   const routes = [
-    { method: 'GET', path: '/status', handler: api.status },
-    { method: 'GET', path: '/settings', handler: api.getSettings },
-    { method: 'POST', path: '/settings', handler: api.saveSettings },
-    { method: 'GET', path: '/assets', handler: api.assets },
-    { method: 'GET', path: '/projects', handler: api.projects },
-    { method: 'POST', path: '/generate', handler: api.generate },
-    { method: 'GET', path: '/file', handler: api.file },
+    { path: '/status', handlers: { GET: api.status } },
+    { path: '/settings', handlers: { GET: api.getSettings, POST: api.saveSettings } },
+    { path: '/assets', handlers: { GET: api.assets } },
+    { path: '/projects', handlers: { GET: api.projects } },
+    { path: '/generate', handlers: { POST: api.generate } },
+    { path: '/file', handlers: { GET: api.file } },
   ]
 
   for (const route of routes) {
     const fullPath = `${API_PREFIX}${route.path}`
-    const dispose = webServer.register({
-      kind: 'exact',
-      path: fullPath,
-      handler: async (req, res) => {
-        try {
-          if (req.method !== route.method) {
-            res.writeHead(405, { allow: route.method, 'content-type': 'application/json; charset=utf-8' })
-            res.end(JSON.stringify({ ok: false, error: 'METHOD_NOT_ALLOWED' }))
-            return
+    const allow = Object.keys(route.handlers).join(', ')
+    try {
+      const dispose = webServer.register({
+        kind: 'exact',
+        path: fullPath,
+        handler: async (req, res) => {
+          try {
+            const method = String(req.method ?? 'GET').toUpperCase()
+            const handler = route.handlers[method]
+            if (typeof handler !== 'function') {
+              res.writeHead(405, { allow, 'content-type': 'application/json; charset=utf-8' })
+              res.end(JSON.stringify({ ok: false, error: 'METHOD_NOT_ALLOWED' }))
+              return
+            }
+            if (method === 'POST' && !sameOrigin(req)) {
+              sendJson(res, 403, { ok: false, error: 'UNTRUSTED_ORIGIN', message: '请求来源不受信任' })
+              return
+            }
+            const url = new URL(req.url ?? fullPath, 'http://localhost')
+            const query = Object.fromEntries(url.searchParams)
+            const body = method === 'POST' ? await readJsonBody(req) : undefined
+            const result = await handler({ query, body, req, res })
+            if (res.writableEnded || result?.handled) return
+            sendJson(res, result?.status ?? 200, result?.json ?? result ?? {})
+          } catch (error) {
+            if (res.writableEnded || res.headersSent) return
+            sendJson(res, error?.status ?? 500, {
+              ok: false,
+              error: error?.code ?? 'INTERNAL_ERROR',
+              message: error instanceof Error ? error.message : String(error),
+            })
           }
-          if (route.method === 'POST' && !sameOrigin(req)) {
-            sendJson(res, 403, { ok: false, error: 'UNTRUSTED_ORIGIN', message: '请求来源不受信任' })
-            return
-          }
-          const url = new URL(req.url ?? fullPath, 'http://localhost')
-          const query = Object.fromEntries(url.searchParams)
-          const body = route.method === 'POST' ? await readJsonBody(req) : undefined
-          const result = await route.handler({ query, body, req, res })
-          if (res.writableEnded || result?.handled) return
-          sendJson(res, result?.status ?? 200, result?.json ?? result ?? {})
-        } catch (error) {
-          if (res.writableEnded) return
-          sendJson(res, error?.status ?? 500, {
-            ok: false,
-            error: error?.code ?? 'INTERNAL_ERROR',
-            message: error instanceof Error ? error.message : String(error),
-          })
-        }
-      },
-    })
-    if (typeof dispose === 'function') disposers.push(dispose)
+        },
+      })
+      if (typeof dispose === 'function') disposers.push(dispose)
+    } catch { /* 单条路由冲突/失败不阻断其余路由 */ }
   }
   return disposers
 }

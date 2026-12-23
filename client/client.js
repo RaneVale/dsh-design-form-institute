@@ -260,6 +260,7 @@ window.__ModuleLoader__.load({
       const generate = () => {
         if (busy) return
         if (!prompt.trim()) { setError('请先填写提示词'); return }
+        if (!status || !status.libraryReady) { setError(status && status.libraryMessage ? status.libraryMessage : '尚未设置母文件夹，请先到「设置」手动填写路径'); return }
         if (!status || !status.configured) { setError('尚未配置可用的生图模型，请先到「设置」添加模型 API'); return }
         setBusy(true); setError(''); setInfo('')
         request('/generate', {
@@ -284,10 +285,16 @@ window.__ModuleLoader__.load({
       }
 
       const notConfigured = status && !status.configured
+      const libraryBlocked = status && !status.libraryReady
 
       return h('div', { className: 'dfi-layout' },
         h('div', { className: 'dfi-panel' },
           h('h3', null, '生成设置'),
+          libraryBlocked
+            ? h('div', { className: 'dfi-notice warn' },
+                status.libraryMessage || '尚未设置母文件夹，生成文件需要先指定保存位置。',
+                h('button', { className: 'dfi-btn', onClick: () => props.goTab('settings') }, '去设置'))
+            : null,
           notConfigured
             ? h('div', { className: 'dfi-notice warn' },
                 '还没有可用的生图模型，配置后才能出图。',
@@ -339,7 +346,9 @@ window.__ModuleLoader__.load({
               ? h('div', { className: 'dfi-grid' }, results.map((a) => h(AssetCard, { key: a.id, asset: a, onZoom: setZoom })))
               : h('div', { className: 'dfi-empty' }, '还没有生成结果。填写左侧提示词后点击「开始生成」；生成的文件会存入母文件夹并登记到素材库。'),
             h('div', { className: 'dfi-kv', style: { marginTop: '10px' } },
-              '母文件夹：', h('code', null, (status && status.libraryDir) || '（读取中）'))),
+              '母文件夹：', status && status.libraryReady
+                ? h('code', null, status.libraryDir)
+                : h('span', null, status ? (status.libraryStatus === 'missing' ? '找不到 ' + status.libraryDir + '（请到「设置」重新指定）' : '未设置（请到「设置」填写路径）') : '（读取中）'))),
           h('div', { className: 'dfi-notice' },
             '对话方式：在会话里选择「造形研究院」Agent 预设并发布项目，就会走 S0–S9 全流程；对话中 pd_image_generate 生成的文件同样落在这个母文件夹，并自动备份到素材库（标记为「对话备份」）。')),
         zoom ? h(Lightbox, { asset: zoom, onClose: () => setZoom(null) }) : null)
@@ -354,18 +363,21 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState('')
       const [zoom, setZoom] = useState(null)
       const [counts, setCounts] = useState(null)
+      const [lib, setLib] = useState(null)
 
       const load = useCallback((src) => {
         setLoading(true); setError('')
         request('/assets?source=' + encodeURIComponent(src)).then((r) => {
           setAssets((r && r.assets) || [])
           setCounts((r && r.counts) || null)
+          setLib({ ready: !r || r.libraryReady !== false, message: (r && r.libraryMessage) || '', dir: (r && r.libraryDir) || '' })
         }).catch((e) => setError(e.message)).finally(() => setLoading(false))
       }, [])
 
       useEffect(() => { load(source) }, [source, props.rev])
 
       const chips = [['all', '全部'], ['workbench', '工作台'], ['project', '项目'], ['chat', '对话备份']]
+      const blocked = lib && !lib.ready
       return h('div', null,
         h('div', { className: 'dfi-chips' },
           chips.map(([k, label]) => h('button', { key: k, className: 'dfi-chip' + (source === k ? ' on' : ''), onClick: () => setSource(k) }, label)),
@@ -373,12 +385,17 @@ window.__ModuleLoader__.load({
           h('span', { className: 'dfi-hint' }, counts ? '共 ' + counts.assets + ' 个素材（只读浏览）' : '只读浏览'),
           h('button', { className: 'dfi-btn', onClick: () => load(source), disabled: loading }, loading ? '刷新中…' : '刷新')),
         error ? h('div', { className: 'dfi-notice err' }, error) : null,
-        !assets.length && !loading && !error
+        blocked
+          ? h('div', { className: 'dfi-notice warn' },
+              lib.message || '尚未设置母文件夹，素材库暂不可用。',
+              h('button', { className: 'dfi-btn', onClick: () => props.goTab('settings') }, '去设置'))
+          : null,
+        !blocked && !assets.length && !loading && !error
           ? h('div', { className: 'dfi-empty' },
               '素材库还没有图片。去「图片工作台」生成第一张，或在对话里让 Agent 生图。',
               h('div', { style: { marginTop: '12px' } },
                 h('button', { className: 'dfi-btn primary', onClick: () => props.goTab('workbench') }, '去图片工作台')))
-          : h('div', { className: 'dfi-grid' }, assets.map((a) => h(AssetCard, { key: a.id, asset: a, onZoom: setZoom }))),
+          : (blocked ? null : h('div', { className: 'dfi-grid' }, assets.map((a) => h(AssetCard, { key: a.id, asset: a, onZoom: setZoom })))),
         zoom ? h(Lightbox, { asset: zoom, onClose: () => setZoom(null) }) : null)
     }
 
@@ -389,6 +406,7 @@ window.__ModuleLoader__.load({
     function Settings(props) {
       const [settings, setSettings] = useState(null)
       const [libraryDir, setLibraryDir] = useState('')
+      const [libInfo, setLibInfo] = useState({ ready: false, status: '', message: '', dir: '' })
       const [error, setError] = useState('')
       const [saved, setSaved] = useState('')
       const [saving, setSaving] = useState(false)
@@ -396,7 +414,8 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         request('/settings').then((r) => {
           setSettings(r.settings)
-          setLibraryDir(r.libraryDir || '')
+          setLibraryDir((r && r.settings && r.settings.libraryDir) || r.libraryDir || '')
+          setLibInfo({ ready: Boolean(r.libraryReady), status: r.libraryStatus || '', message: r.libraryMessage || '', dir: r.libraryDir || '' })
         }).catch((e) => setError(e.message))
       }, [props.rev])
 
@@ -436,6 +455,7 @@ window.__ModuleLoader__.load({
       const save = () => {
         setSaving(true); setError(''); setSaved('')
         const payload = {
+          libraryDir: libraryDir.trim(),
           preferences: {
             aspect: prefs.aspect, resolution: prefs.resolution, count: Number(prefs.count) || 1,
             negativePrompt: prefs.negativePrompt || '', defaultModelId: prefs.defaultModelId || '',
@@ -444,7 +464,11 @@ window.__ModuleLoader__.load({
         }
         request('/settings', { method: 'POST', body: JSON.stringify(payload) }).then((r) => {
           setSettings(r.settings)
-          setSaved('设置已保存，工作台与对话中的生图工具立即按新设置生效。')
+          setLibraryDir((r.settings && r.settings.libraryDir) || r.libraryDir || '')
+          setLibInfo({ ready: Boolean(r.libraryReady), status: r.libraryStatus || '', message: r.libraryMessage || '', dir: r.libraryDir || '' })
+          setSaved(r.libraryReady
+            ? '设置已保存，母文件夹已生效，工作台与对话中的生图工具立即按新设置工作。'
+            : '设置已保存，但母文件夹还不可用：' + (r.libraryMessage || '请检查路径'))
           props.refreshStatus && props.refreshStatus()
         }).catch((e) => setError(e.message + (e.code ? '（' + e.code + '）' : ''))).finally(() => setSaving(false))
       }
@@ -454,6 +478,24 @@ window.__ModuleLoader__.load({
       return h('div', null,
         error ? h('div', { className: 'dfi-notice err' }, error) : null,
         saved ? h('div', { className: 'dfi-notice ok' }, saved) : null,
+
+        h('div', { className: 'dfi-panel', style: { marginBottom: '14px' } },
+          h('h3', null, '母文件夹（手动设置）'),
+          h('div', { className: 'dfi-field' },
+            h('label', { className: 'dfi-label' },
+              h('span', null, '保存生成文件的文件夹路径'),
+              h('span', { className: 'dfi-hint' }, '只需设置一次，之后一直生效')),
+            h('input', {
+              className: 'dfi-input', value: libraryDir,
+              placeholder: '绝对路径，例如 /root/design-output 或 D:\\design-output',
+              onChange: (e) => setLibraryDir(e.target.value),
+            })),
+          h('div', { className: 'dfi-hint', style: { marginBottom: '8px' } },
+            '所有生成文件都存于此文件夹（projects / workbench / library 子目录）。插件会自动创建该文件夹；以后每次启动都使用这里保存的路径，只有找不到该路径时才需要回来重新指定。'),
+          libInfo.ready
+            ? h('div', { className: 'dfi-kv' }, '当前状态：', h('span', { style: { color: 'var(--dsw-alias-state-success-primary, #2a9d5c)' } }, '可用'), ' · ', h('code', null, libInfo.dir))
+            : h('div', { className: 'dfi-notice warn', style: { marginBottom: 0 } },
+                libInfo.message || (libraryDir.trim() ? '保存后生效' : '尚未设置（还没有默认路径，请填写后点击下方「保存设置」）'))),
 
         h('div', { className: 'dfi-panel', style: { marginBottom: '14px' } },
           h('h3', null, '默认喜好'),
@@ -477,8 +519,7 @@ window.__ModuleLoader__.load({
               modelOptions)),
           h('div', { className: 'dfi-field' },
             h('label', { className: 'dfi-label' }, '默认负向提示词'),
-            h('input', { className: 'dfi-input', value: prefs.negativePrompt || '', placeholder: '例如：高反光镜面、杂乱背景、文字水印', onChange: (e) => setPref('negativePrompt', e.target.value) })),
-          h('div', { className: 'dfi-kv' }, '母文件夹（所有生成文件都存于此处，含 projects / workbench / library）：', h('br'), h('code', null, libraryDir || '—'))),
+            h('input', { className: 'dfi-input', value: prefs.negativePrompt || '', placeholder: '例如：高反光镜面、杂乱背景、文字水印', onChange: (e) => setPref('negativePrompt', e.target.value) }))),
 
         h('div', { className: 'dfi-panel' },
           h('h3', null, '生图模型 API 与优先级'),
@@ -550,6 +591,9 @@ window.__ModuleLoader__.load({
       const backToChat = () => {
         try { if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(null) } catch (e) { /* 宿主版本差异忽略 */ }
       }
+      const libLabel = !status ? ''
+        : status.libraryReady ? '母文件夹：' + status.libraryDir
+        : status.libraryStatus === 'missing' ? '母文件夹找不到' : '未设置母文件夹'
 
       return h('div', { className: 'dfi-root' },
         h('div', { className: 'dfi-head' },
@@ -557,13 +601,18 @@ window.__ModuleLoader__.load({
             h('span', { className: 'dfi-logo' }, h(Logo, { size: 18 })),
             h('div', null,
               h('h1', { className: 'dfi-title' }, '造形研究院 · 工作台'),
-              h('div', { className: 'dfi-sub' }, status ? ('v' + status.version + ' · 母文件夹：' + status.libraryDir + ' · 素材 ' + (status.counts ? status.counts.assets : 0) + ' 个') : '正在连接工作台服务…'))),
+              h('div', { className: 'dfi-sub' }, status ? ('v' + status.version + ' · ' + libLabel + ' · 素材 ' + (status.counts ? status.counts.assets : 0) + ' 个') : '正在连接工作台服务…'))),
           h('span', { className: 'dfi-spacer' }),
           h('div', { className: 'dfi-tabs' },
             [['workbench', '图片工作台'], ['library', '素材库'], ['settings', '设置']].map(([k, label]) =>
               h('button', { key: k, className: 'dfi-tab' + (tab === k ? ' on' : ''), onClick: () => goTab(k) }, label))),
           layout ? h('button', { className: 'dfi-btn', onClick: backToChat }, '回到对话') : null),
         statusErr ? h('div', { className: 'dfi-notice err' }, statusErr + '（若刚安装或重启，请刷新一次页面）') : null,
+        status && !status.libraryReady && tab !== 'settings'
+          ? h('div', { className: 'dfi-notice warn' },
+              status.libraryMessage || '尚未设置母文件夹，请先到「设置」手动填写路径。',
+              h('button', { className: 'dfi-btn', onClick: () => goTab('settings') }, '去设置'))
+          : null,
         tab === 'workbench' ? h(Workbench, { status, refreshStatus, goTab }) : null,
         tab === 'library' ? h(Library, { goTab, rev }) : null,
         tab === 'settings' ? h(Settings, { rev, refreshStatus }) : null)

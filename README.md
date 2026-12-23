@@ -6,7 +6,7 @@
 
 > **纯 ESM JavaScript · 零构建步骤 · 零第三方运行时依赖** — 从 GitHub 直接安装无需 `allowBuilds` 授权。
 
-**插件版本：`4.0.0`** · **DSH 兼容性：`>=0.3.0-rc.1`（0.3.0 及以上全部版本）** · **显示名称：造形研究院（中文界面）/ dsh-Design Form Institute（英文界面）**
+**插件版本：`4.1.0`** · **DSH 兼容性：`>=0.3.0-rc.1`（0.3.0 及以上全部版本）** · **显示名称：造形研究院（中文界面）/ dsh-Design Form Institute（英文界面）**
 
 ---
 
@@ -39,7 +39,13 @@ DSH 0.3.0 起，插件管理 / 设置页读取 bundle 导出的本地化元数�
 
 ### 母文件夹与目录结构
 
-插件所有生成文件统一保存在母文件夹（`config.libraryDir`，默认 `$DSH_HOME/design-form-institute`，可在 profile 配置层覆盖）：
+插件所有生成文件统一保存在**母文件夹**。母文件夹**没有默认路径**：首次使用请到工作台「设置 → 母文件夹（手动设置）」填写一个绝对路径并保存（如 `/root/design-output` 或 `D:\design-output`），插件会在保存时自动创建该文件夹；设置一次后长期生效，直到你主动修改；若该路径找不到（被删除 / 移动 / 不可写），工作台和对话工具会提示重新指定，不会回退到任何默认位置。
+
+```text
+$DSH_HOME/design-form-institute/settings.json   插件设置（母文件夹路径 + 默认喜好 + 生图模型列表；与母文件夹分开存放）
+```
+
+手动设置的母文件夹结构：
 
 ```text
 <母文件夹>/
@@ -54,7 +60,6 @@ DSH 0.3.0 起，插件管理 / 设置页读取 bundle 导出的本地化元数�
 │   ├── workbench/<批次>/…             工作台生成文件的副本
 │   ├── project/<项目文件夹>/…         工作台归入项目时的副本
 │   └── chat/<项目文件夹>/…            对话 / 工作流产出的自动备份
-└── settings.json                      工作台设置（默认喜好 + 生图模型列表）
 ```
 
 > 项目文件夹以「时间_项目名」命名（如 `20261223-1820_Aurora`），首次创建时记录映射，之后同一项目复用同一文件夹；旧版 `projects/<项目名>` 目录若已存在会沿用。
@@ -73,7 +78,7 @@ DSH 0.3.0 起，插件管理 / 设置页读取 bundle 导出的本地化元数�
 
 | 字段 | 取值 | 说明 |
 |---|---|---|
-| `version` | `4.0.0` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
+| `version` | `4.1.0` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
 | `engines.dsh` | `>=0.3.0-rc.1` | DSH 运行时版本下限；无上限，新版 DSH 自动兼容 |
 | `engines.node` | `>=18` | Node.js 最低版本 |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 不声明 | 避免与 `engines.dsh` 形成双重约束 |
@@ -178,15 +183,14 @@ dsh plugin --profile web add github:RaneVale/dsh-design-form-institute
 
 ## 配置图像生成 / VLM / 检索 provider
 
-生图模型推荐在**工作台 → 设置**里配置（支持多模型与优先级，存到母文件夹 `settings.json`）；也可以继续用下面的配置文件方式，它作为兜底模型生效。默认 `type: none`，工具会如实返回 `PROVIDER_NOT_CONFIGURED`，**不伪造图片、评分或调研来源**。
+生图模型推荐在**工作台 → 设置**里配置（支持多模型与优先级，存到 `$DSH_HOME/design-form-institute/settings.json`）；也可以继续用下面的配置文件方式，它作为兜底模型生效。默认 `type: none`，工具会如实返回 `PROVIDER_NOT_CONFIGURED`，**不伪造图片、评分或调研来源**。
 在 profile 的 `cordis.patch.yml`（或本包 patch 的 config 覆盖）中配置：
 
 ```yaml
 - id: dsh-design-form-institute
   name: dsh-design-form-institute
   config:
-    libraryDir: ''            # 母文件夹，留空 = $DSH_HOME/design-form-institute
-    projectsDir: projects     # 相对母文件夹，即 <母文件夹>/projects
+    projectsDir: projects     # 相对母文件夹，即 <母文件夹>/projects（母文件夹在 工作台 → 设置 手动指定）
     providers:
       imageGenerate:
         type: openai

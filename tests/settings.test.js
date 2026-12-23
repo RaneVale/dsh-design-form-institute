@@ -4,14 +4,14 @@ import { mkdtempSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  createSettingsStore, normalizePreferences, normalizeModel, listImageModels, enabledModelsSorted,
+  createSettingsStore, normalizePreferences, normalizeModel, normalizeLibraryDir, listImageModels, enabledModelsSorted,
   pickImageModel, sizeFor, DEFAULT_PREFERENCES,
 } from '../src/settings.js'
 import { DEFAULTS } from '../src/config.js'
 
 function store() {
   const dir = mkdtempSync(join(tmpdir(), 'pd-set-'))
-  return { dir, s: createSettingsStore({ libraryDir: dir }) }
+  return { dir, s: createSettingsStore({ dataDir: dir }) }
 }
 
 test('默认喜好与模型列表持久化，重新加载一致', () => {
@@ -31,6 +31,22 @@ test('默认喜好与模型列表持久化，重新加载一致', () => {
   assert.equal(again.preferences.count, 2)
   assert.equal(again.imageModels[1].id, 'm2')
   assert.equal(again.imageModels[0].priority, 1)
+})
+
+test('母文件夹手动设置持久化，无默认路径', () => {
+  const { dir, s } = store()
+  assert.equal(s.load().libraryDir, '')
+  const saved = s.save({ libraryDir: join(dir, '输出'), preferences: {}, imageModels: [] })
+  assert.equal(saved.libraryDir, join(dir, '输出'))
+  const again = s.load()
+  assert.equal(again.libraryDir, join(dir, '输出'))
+  assert.equal(again.version, 1)
+  // 清空即回到未设置
+  assert.equal(s.save({ libraryDir: '', preferences: {}, imageModels: [] }).libraryDir, '')
+  assert.equal(normalizeLibraryDir('   '), '')
+  assert.throws(() => normalizeLibraryDir('relative/path'), /绝对路径/)
+  assert.throws(() => normalizeLibraryDir(123), /字符串/)
+  assert.throws(() => s.save({ libraryDir: 'relative', preferences: {}, imageModels: [] }), /绝对路径/)
 })
 
 test('非法设置响亮报错', () => {

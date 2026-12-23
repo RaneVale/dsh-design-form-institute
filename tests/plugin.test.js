@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply, name, inject } from '../index.js'
@@ -49,10 +49,15 @@ test('apply(ctx) 在模拟宿主中完整加载', () => {
 
 test('工具链端到端：项目卡 → 范围判定 → 门 A 题单 → 决议 → 导出', async () => {
   const root = mkdtempSync(join(tmpdir(), 'pd-e2e-'))
+  const libDir = mkdtempSync(join(tmpdir(), 'pd-e2e-lib-'))
   const dshHome = mkdtempSync(join(tmpdir(), 'pd-home-'))
   const prevHome = process.env.DSH_HOME
   process.env.DSH_HOME = dshHome
   try {
+    // 母文件夹手动设置在插件数据目录 settings.json（不再有默认路径）
+    const dataDir = join(dshHome, 'design-form-institute')
+    mkdirSync(dataDir, { recursive: true })
+    writeFileSync(join(dataDir, 'settings.json'), JSON.stringify({ version: 1, libraryDir: libDir, preferences: {}, imageModels: [] }), 'utf8')
     const ctx = mockCtx()
     apply(ctx, { projectsDir: root, installSkillsToHome: false })
     const t = (n) => ctx._tools.get(n)

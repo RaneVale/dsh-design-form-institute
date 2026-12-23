@@ -21,7 +21,7 @@
  */
 import { normalizeConfig, PLUGIN_VERSION } from './src/config.js'
 import { createStore } from './src/state.js'
-import { createLibrary, resolveLibraryDir, resolveProjectsRoot } from './src/library.js'
+import { createLibraryService, resolvePluginDataDir } from './src/library.js'
 import { createSettingsStore, pickImageModel } from './src/settings.js'
 import { createProviders } from './src/providers.js'
 import { installSkills } from './src/skills.js'
@@ -37,13 +37,13 @@ export const inject = ['tools', 'systemPrompt']
 
 export function apply(ctx, config = {}) {
   const cfg = normalizeConfig(config)
-  const libraryDir = resolveLibraryDir(cfg)
-  const projectsRoot = resolveProjectsRoot(cfg)
-  const library = createLibrary({ libraryDir, projectsRoot })
-  const settingsStore = createSettingsStore({ libraryDir: library.root })
+  // 设置文件固定存在插件数据目录；母文件夹（libraryDir）由用户在「设置」里手动填写，没有默认路径
+  const dataDir = resolvePluginDataDir(process.env)
+  const settingsStore = createSettingsStore({ dataDir })
+  const library = createLibraryService({ settingsStore, projectsDir: cfg.projectsDir })
   // 项目子文件夹统一由母文件夹分配：projects/<YYYYMMDD-HHmm>_<项目名>/
   const store = createStore({
-    root: projectsRoot,
+    root: dataDir,
     config: cfg,
     projectDirResolver: (project) => library.ensureProjectFolder(project),
   })

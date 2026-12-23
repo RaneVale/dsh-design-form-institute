@@ -1,7 +1,7 @@
 /**
  * 母文件夹与素材库。
  *
- * 插件所有生成文件统一落在母文件夹（config.libraryDir，默认 $DSH_HOME/design-form-institute）：
+ * 插件所有生成文件统一落在母文件夹（手动设置的 libraryDir，没有默认路径）：
  *
  *   <母文件夹>/
  *     projects/<YYYYMMDD-HHmm>_<项目名>/    对话 / 工作流项目产出（时间 + 项目名）
@@ -28,19 +28,9 @@ export function formatStamp(date = new Date(), withSeconds = false) {
   return withSeconds ? `${base}${p(date.getSeconds())}` : base
 }
 
-export function defaultLibraryDir(env = process.env) {
+/** 插件数据目录（只放 settings.json，与用户手动指定的母文件夹无关）。 */
+export function resolvePluginDataDir(env = process.env) {
   return join(resolveDshHome(env), 'design-form-institute')
-}
-
-export function resolveLibraryDir(config = {}, env = process.env) {
-  const raw = typeof config.libraryDir === 'string' ? config.libraryDir.trim() : ''
-  return raw ? resolve(raw) : resolve(defaultLibraryDir(env))
-}
-
-export function resolveProjectsRoot(config = {}, env = process.env) {
-  const lib = resolveLibraryDir(config, env)
-  const raw = typeof config.projectsDir === 'string' && config.projectsDir.trim() !== '' ? config.projectsDir.trim() : 'projects'
-  return isAbsolute(raw) ? resolve(raw) : resolve(lib, raw)
 }
 
 function toPosix(p) {
@@ -301,5 +291,89 @@ export function createLibrary({ libraryDir, projectsRoot, now = () => new Date()
     getAsset,
     resolveSafeFile,
     stats,
+  }
+}
+
+/**
+ * 母文件夹服务：按设置里手动填写的 libraryDir 惰性解析当前母文件夹。
+ *
+ * - 未设置（settings.libraryDir 为空）：status='not-set'，不落任何文件，提示去设置；
+ * - 已设置但路径不存在 / 不是目录 / 不可写：status='missing'，提示重新指定；
+ * - 可用：status='ready'，返回（并缓存）对应的 library。
+ * 设置保存后无需重建：下次 resolve() 发现路径变化会自动切换。
+ */
+export function createLibraryService({ settingsStore, projectsDir = 'projects', now = () => new Date() } = {}) {
+  let cached = null
+  let cachedRoot = ''
+
+  function configuredDir() {
+    if (!settingsStore || typeof settingsStore.load !== 'function') return ''
+    try {
+      const data = settingsStore.load()
+      return typeof data.libraryDir === 'string' ? data.libraryDir.trim() : ''
+    } catch {
+      return ''
+    }
+  }
+
+  function fail(status, libraryDir, message) {
+    cached = null
+    cachedRoot = ''
+    return { ok: false, status, libraryDir, library: null, message }
+  }
+
+  function inspect() {
+    const dir = configuredDir()
+    if (!dir) return fail('not-set', '', '尚未设置母文件夹，请到「设置」填写路径并保存')
+    if (cached && cachedRoot === dir && existsSync(dir)) {
+      return { ok: true, status: 'ready', libraryDir: cached.root, library: cached, message: '' }
+    }
+    let stat = null
+    try { stat = statSync(dir) } catch { stat = null }
+    if (!stat || !stat.isDirectory()) {
+      return fail('missing', dir, `找不到母文件夹：${dir}，请到「设置」重新指定路径`)
+    }
+    try {
+      const root = isAbsolute(projectsDir) ? resolve(projectsDir) : resolve(dir, projectsDir)
+      const library = createLibrary({ libraryDir: dir, projectsRoot: root, now })
+      cached = library
+      cachedRoot = dir
+      return { ok: true, status: 'ready', libraryDir: library.root, library, message: '' }
+    } catch (error) {
+      return fail('missing', dir, `母文件夹不可用：${dir}（${error instanceof Error ? error.message : String(error)}）`)
+    }
+  }
+
+  function requireLibrary() {
+    const info = inspect()
+    if (!info.ok) {
+      const error = new Error(info.message)
+      error.code = info.status === 'not-set' ? 'LIBRARY_NOT_SET' : 'LIBRARY_NOT_FOUND'
+      throw error
+    }
+    return info.library
+  }
+
+  function emptyStats() {
+    return { assets: 0, bySource: {}, projects: 0 }
+  }
+
+  return {
+    resolve: inspect,
+    ensureProjectFolder(project) { return requireLibrary().ensureProjectFolder(project) },
+    createWorkbenchBatch(title) { return requireLibrary().createWorkbenchBatch(title) },
+    addAsset(input) { return requireLibrary().addAsset(input) },
+    listAssets(options) { const lib = inspect().library; return lib ? lib.listAssets(options) : [] },
+    listProjects() { const lib = inspect().library; return lib ? lib.listProjects() : [] },
+    getAsset(id) { const lib = inspect().library; return lib ? lib.getAsset(id) : null },
+    resolveSafeFile(relPath) { const lib = inspect().library; return lib ? lib.resolveSafeFile(relPath) : null },
+    stats() { const lib = inspect().library; return lib ? lib.stats() : emptyStats() },
+    get library() { const lib = inspect().library; return lib || null },
+    get root() { return inspect().libraryDir },
+    get status() { return inspect().status },
+    get projectsRoot() { const lib = inspect().library; return lib ? lib.projectsRoot : '' },
+    get workbenchRoot() { const lib = inspect().library; return lib ? lib.workbenchRoot : '' },
+    get assetsRoot() { const lib = inspect().library; return lib ? lib.assetsRoot : '' },
+    get indexFile() { const lib = inspect().library; return lib ? lib.indexFile : '' },
   }
 }

@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { normalizeConfig, DEFAULTS } from '../src/config.js'
-import { createLibrary } from '../src/library.js'
+import { createLibraryService } from '../src/library.js'
 import { createSettingsStore, pickImageModel } from '../src/settings.js'
 import { createProviders } from '../src/providers.js'
 import { createApi, registerWebApi, API_PREFIX } from '../src/webapi.js'
@@ -34,16 +34,46 @@ async function withStubServer(fn) {
   }
 }
 
-function makeApi(libraryDir, env = { STUB_IMG_KEY: 'test-key' }) {
-  const config = normalizeConfig({ libraryDir })
-  const library = createLibrary({ libraryDir })
-  const settingsStore = createSettingsStore({ libraryDir: library.root })
-  const store = createStore({ root: library.projectsRoot, config, projectDirResolver: (name) => library.ensureProjectFolder(name) })
+function makeApi(libraryDir, env = { STUB_IMG_KEY: 'test-key' }, { seedDir = true } = {}) {
+  const config = normalizeConfig({})
+  const dataDir = mkdtempSync(join(tmpdir(), 'pd-data-'))
+  const settingsStore = createSettingsStore({ dataDir })
+  if (seedDir) {
+    mkdirSync(libraryDir, { recursive: true })
+    settingsStore.save({ libraryDir, preferences: {}, imageModels: [] })
+  }
+  const library = createLibraryService({ settingsStore })
+  const store = createStore({ root: dataDir, config, projectDirResolver: (name) => library.ensureProjectFolder(name) })
   const providers = createProviders(config, env, {
     resolveImage: ({ modelId } = {}) => pickImageModel(config, settingsStore.load(), modelId ?? ''),
   })
-  const api = createApi({ config, store, library, settingsStore, providers, version: '4.0.0' })
-  return { config, library, settingsStore, store, providers, api }
+  const api = createApi({ config, store, library, settingsStore, providers, version: '4.1.0' })
+  return { config, library, settingsStore, store, providers, api, dataDir }
+}
+
+/** 模拟真实 DSH webServer：同一 path 重复注册会抛错。 */
+function fakeWebServer() {
+  const routes = new Map()
+  return {
+    routes,
+    register(route) {
+      if (routes.has(route.path)) throw new Error(`duplicate ${route.kind} route "${route.path}"`)
+      routes.set(route.path, route)
+      return () => routes.delete(route.path)
+    },
+  }
+}
+
+function fakeRes() {
+  const res = {
+    status: 0,
+    headers: {},
+    body: '',
+    writableEnded: false,
+    writeHead(code, headers) { res.status = code; res.headers = headers || {}; return res },
+    end(chunk) { res.body = String(chunk ?? ''); res.writableEnded = true; return res },
+  }
+  return res
 }
 
 test('工作台 API：未配置模型时诚实报错，配置后按设置生成并入库', async () => {
@@ -116,31 +146,105 @@ test('工作台 API：未配置模型时诚实报错，配置后按设置生成�
   })
 })
 
-test('工作台 API：POST 拒绝跨站来源并注册全部路由', async () => {
+test('工作台 API：每个 path 只注册一条路由（重复注册不抛错），按 method 分发且拒绝跨站 POST', async () => {
   const libraryDir = join(mkdtempSync(join(tmpdir(), 'pd-api2-')), '母文件夹')
   const { config, library, store, settingsStore, providers } = makeApi(libraryDir)
-  const routes = []
-  const fakeCtx = { webServer: { register: (route) => { routes.push(route); return () => {} } } }
-  const disposers = registerWebApi(fakeCtx, { config, store, library, settingsStore, providers, version: '4.0.0' })
-  assert.equal(routes.length, 7)
-  assert.equal(disposers.length, 7)
-  assert.deepEqual([...new Set(routes.map((r) => r.path))].sort(), [
+  const web = fakeWebServer()
+  const saved = []
+  const origRegister = web.register
+  web.register = (route) => { const off = origRegister(route); saved.push(route); return off }
+  const disposers = registerWebApi({ webServer: web }, { config, store, library, settingsStore, providers, version: '4.1.0' })
+  // 关键回归：真实宿主同一 path 重复注册会抛错，之前 GET/POST 两条 /settings 导致后面的 /assets 等全部没挂上（404）
+  assert.equal(web.routes.size, 6)
+  assert.equal(disposers.length, 6)
+  assert.deepEqual([...web.routes.keys()].sort(), [
     `${API_PREFIX}/assets`, `${API_PREFIX}/file`, `${API_PREFIX}/generate`,
     `${API_PREFIX}/projects`, `${API_PREFIX}/settings`, `${API_PREFIX}/status`,
   ].sort())
-  assert.equal(routes.filter((r) => r.path === `${API_PREFIX}/settings`).length, 2, 'GET/POST 两个 settings 路由')
+
+  // GET /assets?source=all 必须 200 返回素材列表（带查询串）
+  const assetsRoute = web.routes.get(`${API_PREFIX}/assets`)
+  const resAssets = fakeRes()
+  await assetsRoute.handler({ method: 'GET', url: `${API_PREFIX}/assets?source=all`, headers: { host: '127.0.0.1:1234' } }, resAssets)
+  assert.equal(resAssets.status, 200)
+  const assetsBody = JSON.parse(resAssets.body)
+  assert.equal(assetsBody.ok, true)
+  assert.equal(assetsBody.libraryReady, true)
+  assert.ok(Array.isArray(assetsBody.assets))
+
+  // 同一 /settings 路由支持 GET 与 POST；其它方法 405
+  const settingsRoute = web.routes.get(`${API_PREFIX}/settings`)
+  const resGet = fakeRes()
+  await settingsRoute.handler({ method: 'GET', url: `${API_PREFIX}/settings`, headers: { host: '127.0.0.1:1234' } }, resGet)
+  assert.equal(resGet.status, 200)
+  assert.equal(JSON.parse(resGet.body).settings.libraryDir, libraryDir)
+  const resPut = fakeRes()
+  await settingsRoute.handler({ method: 'DELETE', url: `${API_PREFIX}/settings`, headers: { host: '127.0.0.1:1234' } }, resPut)
+  assert.equal(resPut.status, 405)
+  assert.match(resPut.headers.allow, /GET/)
+  assert.match(resPut.headers.allow, /POST/)
+
   // 跨站来源的 POST 被拒绝
-  const generateRoute = routes.find((r) => r.path === `${API_PREFIX}/generate`)
-  let statusCode = 0
-  let body = ''
-  const res = {
-    writeHead: (code) => { statusCode = code; return res },
-    end: (chunk) => { body = String(chunk ?? ''); return res },
-    writableEnded: false,
-  }
-  await generateRoute.handler({ method: 'POST', url: `${API_PREFIX}/generate`, headers: { origin: 'http://evil.example', host: '127.0.0.1:1234' }, [Symbol.asyncIterator]: async function* () {} }, res)
-  assert.equal(statusCode, 403)
-  assert.match(body, /UNTRUSTED_ORIGIN/)
+  const generateRoute = web.routes.get(`${API_PREFIX}/generate`)
+  const resPost = fakeRes()
+  await generateRoute.handler({ method: 'POST', url: `${API_PREFIX}/generate`, headers: { origin: 'http://evil.example', host: '127.0.0.1:1234' }, [Symbol.asyncIterator]: async function* () {} }, resPost)
+  assert.equal(resPost.status, 403)
+  assert.match(resPost.body, /UNTRUSTED_ORIGIN/)
+})
+
+test('未设置母文件夹时接口如实提示；手动保存后立即生效（自动建目录，拒绝相对路径）', async () => {
+  await withStubServer(async ({ endpoint }) => {
+    const { api, library, settingsStore } = makeApi(join(tmpdir(), 'unused'), { STUB_IMG_KEY: 'k' }, { seedDir: false })
+    const st = await api.status()
+    assert.equal(st.json.libraryReady, false)
+    assert.equal(st.json.libraryStatus, 'not-set')
+    assert.equal(st.json.libraryDir, '')
+    assert.match(st.json.libraryMessage, /尚未设置母文件夹/)
+
+    const assets = await api.assets({ query: { source: 'all' } })
+    assert.equal(assets.status, 200)
+    assert.equal(assets.json.libraryReady, false)
+    assert.deepEqual(assets.json.assets, [])
+
+    const gen = await api.generate({ body: { prompt: '极简台灯' } })
+    assert.equal(gen.status, 400)
+    assert.equal(gen.json.error, 'LIBRARY_NOT_SET')
+
+    const bad = await api.saveSettings({ body: { libraryDir: 'relative/folder', preferences: {}, imageModels: [] } })
+    assert.equal(bad.status, 400)
+    assert.equal(bad.json.error, 'INVALID_LIBRARY_DIR')
+
+    const dir = join(mkdtempSync(join(tmpdir(), 'pd-manual-')), '新建的母文件夹')
+    const ok = await api.saveSettings({
+      body: {
+        libraryDir: dir,
+        preferences: { aspect: '1:1', resolution: '1K', count: 1, negativePrompt: '', defaultModelId: '' },
+        imageModels: [{ id: 'm1', label: '主力', type: 'openai', endpoint, apiKeyEnv: 'STUB_IMG_KEY', model: 'gpt-image-1', priority: 1, enabled: true }],
+      },
+    })
+    assert.equal(ok.status, 200)
+    assert.equal(ok.json.libraryReady, true)
+    assert.equal(ok.json.libraryDir, dir)
+    assert.ok(existsSync(dir), '保存设置时自动创建母文件夹')
+    assert.equal(settingsStore.load().libraryDir, dir)
+
+    const st2 = await api.status()
+    assert.equal(st2.json.libraryReady, true)
+    assert.equal(st2.json.libraryDir, dir)
+    assert.equal(library.root, dir)
+
+    // 路径随后被删除 → 找不到，须重新指定，不回退
+    // （用改名模拟：Linux/Windows 上 rename 均可用）
+    const moved = dir + '-moved'
+    renameSync(dir, moved)
+    const st3 = await api.status()
+    assert.equal(st3.json.libraryReady, false)
+    assert.equal(st3.json.libraryStatus, 'missing')
+    assert.match(st3.json.libraryMessage, /找不到母文件夹/)
+    const gen2 = await api.generate({ body: { prompt: '极简台灯' } })
+    assert.equal(gen2.json.error, 'LIBRARY_NOT_FOUND')
+    renameSync(moved, dir)
+  })
 })
 
 test('对话中的 pd_image_generate 落在项目子文件夹并自动备份到素材库', async () => {
@@ -152,21 +256,26 @@ test('对话中的 pd_image_generate 落在项目子文件夹并自动备份到�
     process.env.DSH_HOME = dshHome
     process.env.STUB_IMG_KEY = 'k'
     try {
+      // 手动设置的母文件夹保存在插件数据目录 settings.json（不再有默认路径 / 不再读 config.libraryDir）
+      const dataDir = join(dshHome, 'design-form-institute')
+      mkdirSync(dataDir, { recursive: true })
+      mkdirSync(libraryDir, { recursive: true })
+      writeFileSync(join(dataDir, 'settings.json'), JSON.stringify({ version: 1, libraryDir, preferences: {}, imageModels: [] }), 'utf8')
       const tools = new Map()
-      const routes = []
+      const web = fakeWebServer()
       const ctx = {
         tools: { register: (spec) => { tools.set(spec.name, spec); return () => tools.delete(spec.name) } },
         systemPrompt: { section: () => () => {} },
         get: () => undefined,
         effect: () => () => {},
-        inject: (deps, cb) => { cb({ webServer: { register: (r) => { routes.push(r); return () => {} } } }) },
+        inject: (deps, cb) => { cb({ webServer: web }) },
       }
-      apply(ctx, {
-        libraryDir,
+      const handle = apply(ctx, {
         installSkillsToHome: false,
         providers: { imageGenerate: { type: 'openai', endpoint, apiKeyEnv: 'STUB_IMG_KEY', model: 'gpt-image-1', timeoutMs: 5000 } },
       })
-      assert.equal(routes.length, 7)
+      assert.equal(handle.libraryDir, libraryDir)
+      assert.equal(web.routes.size, 6)
       const result = await tools.get('pd_image_generate').execute({
         project: 'Aurora', prompt: '极简台灯', outputPath: '05_效果图/hero.png', aspect: '16:9', resolution: '1K',
       })

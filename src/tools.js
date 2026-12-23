@@ -396,6 +396,13 @@ export function registerTools(ctx, config, store, deps = {}) {
       required: ['project', 'prompt', 'outputPath'],
     },
     async execute(args) {
+      // 母文件夹须已在「设置」里手动指定且可访问；未设置 / 找不到时诚实报错，不落盘
+      if (deps.library && typeof deps.library.resolve === 'function') {
+        const info = deps.library.resolve()
+        if (!info.ok) {
+          return { ok: false, error: info.status === 'not-set' ? 'LIBRARY_NOT_SET' : 'LIBRARY_NOT_FOUND', message: info.message }
+        }
+      }
       const budget = store.getBudget(args.project)
       const guard = budgetCheck(budget, config)
       if (!guard.ok) return { ok: false, error: 'BUDGET_EXCEEDED', reasons: guard.reasons }

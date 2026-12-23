@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createLibrary, defaultLibraryDir, resolveLibraryDir, resolveProjectsRoot, formatStamp } from '../src/library.js'
+import { createLibrary, createLibraryService, resolvePluginDataDir, formatStamp } from '../src/library.js'
+import { createSettingsStore } from '../src/settings.js'
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
@@ -19,12 +20,45 @@ function fakeImage(dir, name = 'hero.png') {
   return p
 }
 
-test('母文件夹默认位于 $DSH_HOME/design-form-institute', () => {
+test('插件数据目录固定在 $DSH_HOME/design-form-institute，母文件夹不再有默认路径', () => {
   const env = { DSH_HOME: join(tmpdir(), 'dsh-home-x') }
-  assert.equal(defaultLibraryDir(env), join(env.DSH_HOME, 'design-form-institute'))
-  assert.equal(resolveLibraryDir({}, env), join(env.DSH_HOME, 'design-form-institute'))
-  assert.equal(resolveLibraryDir({ libraryDir: join(tmpdir(), 'custom-lib') }, env), join(tmpdir(), 'custom-lib'))
-  assert.equal(resolveProjectsRoot({}, env), join(env.DSH_HOME, 'design-form-institute', 'projects'))
+  assert.equal(resolvePluginDataDir(env), join(env.DSH_HOME, 'design-form-institute'))
+})
+
+test('母文件夹服务：未设置 → 手动设置生效 → 路径丢失提示重新指定', () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'pd-data-'))
+  const settingsStore = createSettingsStore({ dataDir })
+  const service = createLibraryService({ settingsStore })
+
+  const unset = service.resolve()
+  assert.equal(unset.ok, false)
+  assert.equal(unset.status, 'not-set')
+  assert.equal(unset.libraryDir, '')
+  assert.match(unset.message, /尚未设置母文件夹/)
+  assert.deepEqual(service.stats(), { assets: 0, bySource: {}, projects: 0 })
+  assert.deepEqual(service.listAssets(), [])
+  assert.throws(() => service.ensureProjectFolder('Aurora'), /尚未设置母文件夹/)
+
+  const dir = join(mkdtempSync(join(tmpdir(), 'pd-lib-parent-')), '我的母文件夹')
+  mkdirSync(dir, { recursive: true })
+  settingsStore.save({ libraryDir: dir, preferences: {}, imageModels: [] })
+  const ready = service.resolve()
+  assert.equal(ready.ok, true)
+  assert.equal(ready.status, 'ready')
+  assert.equal(ready.libraryDir, dir)
+  assert.equal(service.root, dir)
+  const projectDir = service.ensureProjectFolder('Aurora 台灯')
+  assert.ok(existsSync(projectDir))
+  assert.ok(projectDir.startsWith(dir))
+
+  // 路径被删除 / 移动 → 找不到，须重新指定，不自动回退到任何默认位置
+  rmSync(dir, { recursive: true, force: true })
+  const missing = service.resolve()
+  assert.equal(missing.ok, false)
+  assert.equal(missing.status, 'missing')
+  assert.equal(missing.libraryDir, dir)
+  assert.match(missing.message, /找不到母文件夹/)
+  assert.throws(() => service.ensureProjectFolder('Aurora 台灯'), /找不到母文件夹/)
 })
 
 test('项目子文件夹以「时间_项目名」命名且同名复用', () => {

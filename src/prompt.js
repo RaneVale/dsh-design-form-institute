@@ -41,7 +41,7 @@ export function buildPromptText(config) {
     '## 按需加载技能（skill 工具）',
     'project-review, design-brief, style-dna-schema, sketch-prompt, dfm-checklist, aesthetics-rubric, review-report, revision-order, proposal-template, handoff-checklist, gate-questions。',
     '工作流脚本见 workflows/，子代理角色见 subagents/，数据结构见 schemas/，项目目录见 projects/<时间>_<项目名>/。',
-    '工作台：左侧固定入口「造形研究院」提供 图片工作台 / 素材库 / 设置；对话与工作台共用同一母文件夹（含 projects / workbench / library 素材库）与同一套生图模型优先级；对话中生成的图片会自动备份到素材库。',
+    '工作台：左侧固定入口「造形研究院」提供 图片工作台 / 素材库 / 设置；对话与工作台共用同一母文件夹（含 projects / workbench / library 素材库）与同一套生图模型优先级；对话中生成的图片会自动备份到素材库。母文件夹没有默认路径，必须由用户在「设置 → 母文件夹（手动设置）」填写绝对路径并保存；未设置或路径找不到时，先提醒用户去设置，不要自行猜测或改用其他目录。',
     '',
     `## 当前默认配置`,
     `- 默认范围：${config.defaultScope}；强度矩阵：${config.directionsPerRun} 方向 × ${config.strengthsPerDirection} 档（范围 A 为 2 变体 × 2 档）`,
