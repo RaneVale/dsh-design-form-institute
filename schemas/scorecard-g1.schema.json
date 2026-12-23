@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Leonghuaping/dsh-product-design-workflow/schemas/scorecard-g1.schema.json",
+  "$id": "https://github.com/Leonghuaping/dsh-design-form-institute/schemas/scorecard-g1.schema.json",
   "title": "ScorecardG1",
   "type": "object",
   "required": ["candidateId", "reviewer", "scores", "verdict", "issues", "evidence"],

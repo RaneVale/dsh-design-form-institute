@@ -36,6 +36,8 @@ check(!pkg.scripts?.prepare && !pkg.scripts?.build, 'GitHub 安装必须无 buil
 check(!pkg.dependencies || Object.keys(pkg.dependencies).length === 0, '不应有第三方运行时依赖')
 check(pkg.engines?.dsh === '>=0.3.0-rc.1', 'engines.dsh 必须为 ">=0.3.0-rc.1"（兼容 0.3.0 及以上全部版本，无上限，含 0.3.0-rc.1 预发布）')
 check(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(pkg.version ?? ''), 'package.json.version 必须是合法 SemVer')
+check(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(pkg.name ?? ''), 'package.json.name 必须为全小写 kebab-case（npm 包名不允许大写与空格）')
+check(pkg.name === 'dsh-design-form-institute', 'package.json.name 必须为 dsh-design-form-institute')
 check(pkg.version === PLUGIN_VERSION, `PLUGIN_VERSION (${PLUGIN_VERSION}) 与 package.json.version (${pkg.version}) 不一致`)
 for (const dep of Object.keys(pkg.peerDependencies ?? {})) {
   check(!/^@deepseek-ai\/dsh(-|$)/.test(dep), `不应声明 ${dep} peer 范围，engines.dsh 已表达 DSH 版本要求`)
@@ -51,10 +53,10 @@ for (const entry of pkg.files ?? []) {
     check(existsSync(join(ROOT, entry)), `package.json files 中缺少路径: ${entry}`)
   }
 }
-// DSH 0.3.0 展示元数据：locale/en.json 为锚点，locale/zh.json 提供中文名，icon 提供图标
+// DSH 0.3.0 展示元数据：locale/en.json 为锚点，locale/zh.json 提供显示名称，icon 提供图标
 const zhLocale = JSON.parse(readFileSync(join(ROOT, 'locale', 'zh.json'), 'utf8'))
 const enLocale = JSON.parse(readFileSync(join(ROOT, 'locale', 'en.json'), 'utf8'))
-check(zhLocale.meta?.title === '造形研究院', 'locale/zh.json 的 meta.title 必须为「造形研究院」')
+check(zhLocale.meta?.title === 'dsh-Design Form Institute', 'locale/zh.json 的 meta.title 必须为「dsh-Design Form Institute」')
 check(typeof zhLocale.meta?.description === 'string' && zhLocale.meta.description.length > 0, 'locale/zh.json 缺少 meta.description')
 check(typeof enLocale.meta?.title === 'string' && enLocale.meta.title.length > 0, 'locale/en.json 缺少 meta.title（DSH 0.3.0 读取本地化资源的锚点）')
 check(typeof enLocale.meta?.description === 'string' && enLocale.meta.description.length > 0, 'locale/en.json 缺少 meta.description')
@@ -89,18 +91,18 @@ for (const file of jsFiles) {
 }
 info.push(`JS 语法检查: ${jsFiles.length} 个文件`)
 
-// 3. cordis.patch.yml（结构校验：bundle 行 + 造形研究院 preset 行）
+// 3. cordis.patch.yml（结构校验：bundle 行 + dsh-Design Form Institute preset 行）
 const patch = readFileSync(join(ROOT, 'cordis.patch.yml'), 'utf8')
 check(/^- insert:/m.test(patch), 'cordis.patch.yml 缺少 insert 段')
 const insertRows = [...patch.matchAll(/^\s{4}-\s+id:\s*([a-z0-9-]+)/gm)].map((m) => m[1])
 check(insertRows.length === 2, `cordis.patch.yml 应插入 2 行（bundle + preset），实际 ${insertRows.length}`)
-check(insertRows[0] === 'dsh-product-design-workflow', '第一行 insert 应为 dsh-product-design-workflow')
-check(insertRows[1] === 'preset-product-design-expert', '第二行 insert 应为 preset-product-design-expert')
-check(/name:\s*dsh-product-design-workflow/.test(patch), 'cordis.patch.yml 的 bundle name 应与包名一致')
-const presetBlock = patch.slice(patch.indexOf('id: preset-product-design-expert'))
+check(insertRows[0] === 'dsh-design-form-institute', '第一行 insert 应为 dsh-design-form-institute')
+check(insertRows[1] === 'preset-design-form-institute', '第二行 insert 应为 preset-design-form-institute')
+check(/name:\s*dsh-design-form-institute/.test(patch), 'cordis.patch.yml 的 bundle name 应与包名一致')
+const presetBlock = patch.slice(patch.indexOf('id: preset-design-form-institute'))
 check(/name:\s*'@deepseek-ai\/dsh-agent-preset'/.test(presetBlock), 'preset 行必须挂载 @deepseek-ai/dsh-agent-preset')
-check(/id:\s*product-design-expert/.test(presetBlock), 'preset config.id 必须为 product-design-expert')
-check(/^\s{8}name:\s*造形研究院\s*$/m.test(presetBlock), 'preset 展示名称必须为「造形研究院」')
+check(/id:\s*design-form-institute/.test(presetBlock), 'preset config.id 必须为 design-form-institute')
+check(/^\s{8}name:\s*dsh-Design Form Institute\s*$/m.test(presetBlock), 'preset 展示名称必须为「dsh-Design Form Institute」')
 check(/description:\s*.+/.test(presetBlock), 'preset 缺少 description')
 check(/order:\s*\d+/.test(presetBlock), 'preset 缺少 order')
 for (const required of [
@@ -110,9 +112,9 @@ for (const required of [
   '@deepseek-ai/dsh-tool-ask-user',
   '@deepseek-ai/dsh-tool-subagent',
   '@deepseek-ai/dsh-tool-workflow',
-  'dsh-product-design-workflow/package.json',
+  'dsh-design-form-institute/package.json',
 ]) {
-  check(presetBlock.includes(required), `造形研究院 preset 缺少必需组合项: ${required}`)
+  check(presetBlock.includes(required), `dsh-Design Form Institute preset 缺少必需组合项: ${required}`)
 }
 const personaSection = presetBlock.slice(presetBlock.indexOf('id: persona'), presetBlock.indexOf('id: agent-instructions'))
 for (const keyword of ['S0', 'S9', 'pd_*', '门 A', '门 B', '门 C', 'provider']) {
@@ -120,7 +122,7 @@ for (const keyword of ['S0', 'S9', 'pd_*', '门 A', '门 B', '门 C', 'provider'
 }
 check(!/!!js/.test(personaSection), '专家模式 persona 文本不得包含 !!js 表达式')
 const promptText = readFileSync(join(ROOT, 'src', 'prompt.js'), 'utf8')
-check(promptText.includes('模式契约') && promptText.includes('product-design-expert'), 'src/prompt.js 缺少模式契约与专家模式 id 说明')
+check(promptText.includes('模式契约') && promptText.includes('design-form-institute'), 'src/prompt.js 缺少模式契约与专家模式 id 说明')
 
 // 4. SKILL.md frontmatter
 for (const name of SKILL_NAMES) {

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Form Research Institute",
-    "description": "Form Research Institute: an end-to-end product design workflow bundle for DeepSeek Harness. Select Settings > Agent Presets > Custom > Form Research Institute (造形研究院) to run S0–S9 automatically, from project review and style positioning through concept renders, blind dual-gate review, rework, and final handoff; the sponsor intervenes only at gates A/B/C. Image generation, VLM visual review, and web research require configured providers; unconfigured providers report honestly instead of fabricating images, scores, or sources."
+    "title": "dsh-Design Form Institute",
+    "description": "dsh-Design Form Institute: an end-to-end product design workflow bundle for DeepSeek Harness. Select Settings > Agent Presets > Custom > dsh-Design Form Institute to run S0–S9 automatically, from project review and style positioning through concept renders, blind dual-gate review, rework, and final handoff; the sponsor intervenes only at gates A/B/C. Image generation, VLM visual review, and web research require configured providers; unconfigured providers report honestly instead of fabricating images, scores, or sources."
   }
 }

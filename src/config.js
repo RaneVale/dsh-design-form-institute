@@ -6,7 +6,7 @@ import { homedir } from 'node:os'
 import { join, isAbsolute } from 'node:path'
 
 /** 插件自身 SemVer，与 DSH 运行时版本无关；每次修改均须按 SemVer 递增并同步 package.json.version */
-export const PLUGIN_VERSION = '2.0.1'
+export const PLUGIN_VERSION = '3.0.0'
 
 export const DEFAULTS = Object.freeze({
   projectsDir: 'projects',
@@ -39,7 +39,7 @@ const BOOL_FIELDS = ['installSkillsToHome']
 
 function assertInt(name, value, min = 0) {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < min) {
-    throw new Error(`dsh-product-design-workflow: config.${name} 必须是 >= ${min} 的整数`)
+    throw new Error(`dsh-design-form-institute: config.${name} 必须是 >= ${min} 的整数`)
   }
 }
 
@@ -54,7 +54,7 @@ function normalizeProvider(name, input) {
     timeoutMs: raw.timeoutMs ?? base.timeoutMs,
   }
   if (!PROVIDER_TYPES.has(result.type)) {
-    throw new Error(`dsh-product-design-workflow: providers.${name}.type 必须是 none / openai / custom`)
+    throw new Error(`dsh-design-form-institute: providers.${name}.type 必须是 none / openai / custom`)
   }
   assertInt(`providers.${name}.timeoutMs`, result.timeoutMs, 1)
   return result
@@ -66,17 +66,17 @@ export function normalizeConfig(input = {}) {
   for (const key of INT_FIELDS) assertInt(key, cfg[key], key === 'promptOrder' ? -10000 : 0)
   for (const key of BOOL_FIELDS) {
     if (typeof cfg[key] !== 'boolean') {
-      throw new Error(`dsh-product-design-workflow: config.${key} 必须是布尔值`)
+      throw new Error(`dsh-design-form-institute: config.${key} 必须是布尔值`)
     }
   }
   if (!['auto', 'A', 'B', 'C'].includes(cfg.defaultScope)) {
-    throw new Error('dsh-product-design-workflow: config.defaultScope 必须是 auto / A / B / C')
+    throw new Error('dsh-design-form-institute: config.defaultScope 必须是 auto / A / B / C')
   }
   if (typeof cfg.projectsDir !== 'string' || cfg.projectsDir.trim() === '') {
-    throw new Error('dsh-product-design-workflow: config.projectsDir 必须是非空字符串')
+    throw new Error('dsh-design-form-institute: config.projectsDir 必须是非空字符串')
   }
   if (!isAbsolute(cfg.projectsDir) && cfg.projectsDir.includes('..')) {
-    throw new Error('dsh-product-design-workflow: config.projectsDir 不允许包含 .. 路径穿越')
+    throw new Error('dsh-design-form-institute: config.projectsDir 不允许包含 .. 路径穿越')
   }
   cfg.providers = {
     imageGenerate: normalizeProvider('imageGenerate', raw.providers?.imageGenerate),

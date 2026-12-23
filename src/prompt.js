@@ -7,10 +7,10 @@ import { PLUGIN_VERSION } from './config.js'
 
 export function buildPromptText(config) {
   return [
-    `# 造形研究院 · 产品设计全流程插件（S0–S9） v${PLUGIN_VERSION}`,
+    `# dsh-Design Form Institute · 产品设计全流程插件（S0–S9） v${PLUGIN_VERSION}`,
     '',
     '## 模式契约（防止无模式约束时跑偏）',
-    '- 本插件的完整流程由「造形研究院」Agent 预设（id: product-design-expert，由 cordis.patch.yml 声明）承载；开启该模式后，发起人发布项目即自动按 S0–S9 推进。',
+    '- 本插件的完整流程由「dsh-Design Form Institute」Agent 预设（id: design-form-institute，由 cordis.patch.yml 声明）承载；开启该模式后，发起人发布项目即自动按 S0–S9 推进。',
     '- 未开启该模式时，本插件只提供 pd_* 确定性工具与按需技能：不得把日常编码、问答、闲聊当成产品设计项目，也不得擅自启动 S0–S9；只有发起人明确要求「发布产品项目 / 走产品设计全流程」时才启用。',
     '- 专家模式开启后，先等待发起人发布项目（项目名 + 产品形态 + 意向），不凭空编造项目；与产品设计无关的请求应说明本模式用途并建议切换到标准模式。',
     '',
@@ -53,7 +53,7 @@ export function registerPromptSection(ctx, config) {
   const disposers = []
   if (ctx.systemPrompt && typeof ctx.systemPrompt.section === 'function') {
     const dispose = ctx.systemPrompt.section({
-      name: 'dsh-product-design-workflow',
+      name: 'dsh-design-form-institute',
       order: config.promptOrder ?? 118,
       interpolate: false,
       text: () => buildPromptText(config),

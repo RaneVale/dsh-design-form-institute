@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Leonghuaping/dsh-product-design-workflow/schemas/style-dna.schema.json",
+  "$id": "https://github.com/Leonghuaping/dsh-design-form-institute/schemas/style-dna.schema.json",
   "title": "StyleDNA",
   "type": "object",
   "required": ["overall", "volume", "lineCharacter", "surface", "detailVocab", "cmfMood", "transferable", "doNotCopy"],

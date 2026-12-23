@@ -8,9 +8,9 @@ const PKG = JSON.parse(readFileSync(new URL('package.json', ROOT), 'utf8'))
 const zh = JSON.parse(readFileSync(new URL('locale/zh.json', ROOT), 'utf8'))
 const en = JSON.parse(readFileSync(new URL('locale/en.json', ROOT), 'utf8'))
 
-test('DSH 0.3.0 展示元数据：中文名为「造形研究院」', () => {
-  assert.equal(zh.meta.title, '造形研究院')
-  assert.ok(zh.meta.description.includes('造形研究院'))
+test('DSH 0.3.0 展示元数据：名称为「dsh-Design Form Institute」', () => {
+  assert.equal(zh.meta.title, 'dsh-Design Form Institute')
+  assert.ok(zh.meta.description.includes('dsh-Design Form Institute'))
   assert.ok(typeof en.meta.title === 'string' && en.meta.title.length > 0)
   assert.ok(typeof en.meta.description === 'string' && en.meta.description.length > 0)
 })

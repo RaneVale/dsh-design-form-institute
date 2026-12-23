@@ -24,7 +24,7 @@
 
 | 字段 | 作用 | 本插件取值 |
 |---|---|---|
-| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `2.0.1` |
+| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `3.0.0` |
 | `engines.dsh` | 声明支持的 DSH 运行时 SemVer 范围；不满足时安装/启动拒绝或跳过整层 | `>=0.3.0-rc.1`（0.3.0 及以上，无上限） |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 未声明 `engines.dsh` 时才由 DSH 逐项校验；此处不重复约束 | **不声明** |
 | `engines.node` | Node.js 最低版本 | `>=18` |
@@ -34,6 +34,17 @@
 本版本起放弃 `0.2.2` 支持，按 DSH `0.3.0` 的展示元数据规范（`locale/en.json` 锚点 + `locale/zh.json` 中文名 + `icon.svg`）提供中文显示名；不 import `@deepseek-ai/dsh*` 内部实现，不设 `engines.dsh` 上限，因此 DSH 升级不会锁死本插件。
 
 ---
+
+## 3.0.0
+
+- **全局品牌与包名统一为 `dsh-Design Form Institute`**：所有名称从旧包名/旧中文名/旧预设名统一改为新品牌，命名规范如下：
+  - 技术包名（`package.json` `name`、DSH bundle specifier、`cordis.patch.yml` bundle 行 `id`/`name`、`createRequire` 解析路径、Schema `$id`、GitHub 仓库名）：`dsh-design-form-institute`（npm 包名与 GitHub 仓库名强制小写 kebab-case，不允许大写与空格）；
+  - 展示名称（`locale/zh.json` 与 `locale/en.json` 的 `meta.title`、Agent 预设 `config.name`、系统提示词首行、图标 `aria-label`、README 标题）：`dsh-Design Form Institute`（严格保留 `dsh-` 前缀与 `Design Form Institute` 的大小写写法，含空格）；
+  - Agent 预设技术 id：`product-design-expert` → `design-form-institute`，patch 行 id：`preset-product-design-expert` → `preset-design-form-institute`；
+  - 本地工作区目录名同步为 `dsh-design-form-institute`；`pd_*` 工具前缀与 11 个技能名保持不变。
+- **GitHub 仓库同步改名为 `Leonghuaping/dsh-design-form-institute`**：新安装/更新命令为 `dsh plugin --profile web add github:Leonghuaping/dsh-design-form-institute`；旧仓库名由 GitHub 自动重定向，旧安装来源仍可解析到新版，建议重新 `remove` + `add` 迁移到新来源。
+- 同步更新 `package.json`、`cordis.patch.yml`、`locale/*.json`、`icon.svg`、`index.js`、`src/config.js`、`src/prompt.js`、`schemas/*.json`、`LICENSE`、`scripts/check.js`、`tests/*` 与全部文档。
+- 按版本递增规则，本次为包名/仓库名/预设 id 全量变更，属破坏性大变动：`2.0.1` → `3.0.0`。
 
 ## 2.0.1
 

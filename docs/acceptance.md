@@ -23,5 +23,5 @@
 - `npm run check`：校验所有 JS 语法、11 个 SKILL.md frontmatter、12 个 JSON Schema、cordis.patch.yml、package.json `files` 清单、工作流脚本可解析；
 - `npm test`：确定性规则 + 模拟 Cordis 宿主加载测试；
 - `npm pack --dry-run`：确认打包内容包含全部运行时资源；
-- `dsh plugin --profile <name> add ./dsh-product-design-workflow`：本人本地安装；
-- `dsh plugin --profile <name> add github:Leonghuaping/dsh-product-design-workflow`：他人从 GitHub 直接安装（无需 allowBuilds）。
+- `dsh plugin --profile <name> add ./dsh-design-form-institute`：本人本地安装；
+- `dsh plugin --profile <name> add github:Leonghuaping/dsh-design-form-institute`：他人从 GitHub 直接安装（无需 allowBuilds）。

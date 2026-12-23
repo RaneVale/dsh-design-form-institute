@@ -34,12 +34,12 @@ test('apply(ctx) 在模拟宿主中完整加载', () => {
   try {
     const ctx = mockCtx()
     const handle = apply(ctx, { projectsDir: root, installSkillsToHome: true })
-    assert.equal(name, 'dsh-product-design-workflow')
+    assert.equal(name, 'dsh-design-form-institute')
     assert.deepEqual(inject, ['tools', 'systemPrompt'])
     assert.equal(handle.toolPrefix, 'pd_')
     assert.equal(ctx._tools.size, 16)
-    assert.ok(ctx._sections.has('dsh-product-design-workflow'))
-    assert.match(ctx._sections.get('dsh-product-design-workflow').text(), /S0–S9/)
+    assert.ok(ctx._sections.has('dsh-design-form-institute'))
+    assert.match(ctx._sections.get('dsh-design-form-institute').text(), /S0–S9/)
     assert.equal(handle.skills.length, 11)
   } finally {
     if (prevHome === undefined) delete process.env.DSH_HOME

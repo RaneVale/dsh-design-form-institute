@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Leonghuaping/dsh-product-design-workflow/schemas/revision-order.schema.json",
+  "$id": "https://github.com/Leonghuaping/dsh-design-form-institute/schemas/revision-order.schema.json",
   "title": "RevisionOrder",
   "type": "object",
   "required": ["id", "candidateId", "issue", "expectation", "priority", "type", "status"],

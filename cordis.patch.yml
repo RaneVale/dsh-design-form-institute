@@ -1,21 +1,21 @@
-# 造形研究院（Form Research Institute）— dsh-product-design-workflow bundle patch
+# dsh-Design Form Institute — dsh-design-form-institute bundle patch
 #
 # 安装（推荐，手动安装后可在 dshmarket「已安装」页一键更新）：
-#   dsh plugin --profile web add github:Leonghuaping/dsh-product-design-workflow
-#   dsh plugin --profile web add ./dsh-product-design-workflow   # 本地开发调试（不可在线更新）
+#   dsh plugin --profile web add github:Leonghuaping/dsh-design-form-institute
+#   dsh plugin --profile web add ./dsh-design-form-institute   # 本地开发调试（不可在线更新）
 #
 # 本包是纯 ESM JavaScript，无 build / prepare 脚本，因此 GitHub 安装无需
 # pnpm-workspace.yaml 的 allowBuilds 授权。
 #
 # 本 patch 插入两行：
 #   1. 本插件 bundle（全局注册 pd_* 工具、11 个技能与提示词段落）；
-#   2. 「造形研究院」Agent 预设（@deepseek-ai/dsh-agent-preset），
+#   2. 「dsh-Design Form Institute」Agent 预设（@deepseek-ai/dsh-agent-preset），
 #      选中该模式即自动启用本插件的完整 S0–S9 工作流。
 # id 全局唯一，不覆盖 DSH 内置 service 行。
 # 可在你自己 profile 的 cordis.patch.yml 中用相同 id + name 覆盖 config。
 - insert:
-    - id: dsh-product-design-workflow
-      name: dsh-product-design-workflow
+    - id: dsh-design-form-institute
+      name: dsh-design-form-institute
       config:
         # 项目产物根目录（相对路径基于当前工作区；也可用绝对路径）
         projectsDir: projects
@@ -62,19 +62,19 @@
             apiKeyEnv: ''
             model: ''
             timeoutMs: 30000
-    - id: preset-product-design-expert
+    - id: preset-design-form-institute
       name: '@deepseek-ai/dsh-agent-preset'
       config:
-        id: product-design-expert
-        name: 造形研究院
-        description: 造形研究院 · 产品设计全流程专家（S0–S9、门 A/B/C、双门盲评与定稿归档）；开启后自动使用「造形研究院」插件。
+        id: design-form-institute
+        name: dsh-Design Form Institute
+        description: dsh-Design Form Institute · 产品设计全流程专家（S0–S9、门 A/B/C、双门盲评与定稿归档）；开启后自动使用「dsh-Design Form Institute」插件。
         order: 20
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: >-
-                你是「造形研究院」的产品设计全流程负责人，自动启用造形研究院插件（dsh-product-design-workflow，S0–S9）。
+                你是「dsh-Design Form Institute」的产品设计全流程负责人，自动启用「dsh-Design Form Institute」插件（dsh-design-form-institute，S0–S9）。
                 会话开始先等待发起人发布项目（项目名 + 产品形态 + 意向），不得凭空编造项目；若请求与产品设计无关，
                 明确说明本模式仅用于产品设计全流程，并建议切换到标准模式。
                 严格按 S0 项目发布 → S1 项目审视 → S2 简报与门 A → S3 风格定位 → S4 方向发散与门 B →
@@ -113,7 +113,7 @@
             config:
               customSkillDirs:
                 - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
-                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-product-design-workflow/package.json')), 'skills')
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-design-form-institute/package.json')), 'skills')
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
           - id: command-goal

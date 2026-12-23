@@ -1,17 +1,17 @@
 /**
- * dsh-product-design-workflow
+ * dsh-design-form-institute
  *
  * DeepSeek Harness (DSH) 组合包入口：产品设计全流程 S0–S9 工作流。
  * 纯 ESM JavaScript，零第三方运行时依赖，无 build / prepare 步骤，
- * 可由 `dsh plugin --profile <name> add github:<owner>/dsh-product-design-workflow` 直接安装。
+ * 可由 `dsh plugin --profile <name> add github:<owner>/dsh-design-form-institute` 直接安装。
  *
  * 注册内容：
  *   - ctx.tools   : 确定性规则工具 + 可替换 provider 适配器（pd_*）
  *   - ctx.skills  : 11 个 SKILL.md（内存注册 + 可选 $DSH_HOME/skills 非覆盖安装）
  *   - ctx.systemPrompt : 根 agent 的模式契约 / S0–S9 / 三道门 / P0 规则指令段
  *
- * 「造形研究院」Agent 预设由 cordis.patch.yml 中的
- * @deepseek-ai/dsh-agent-preset 声明行提供（id: product-design-expert），
+ * 「dsh-Design Form Institute」Agent 预设由 cordis.patch.yml 中的
+ * @deepseek-ai/dsh-agent-preset 声明行提供（id: design-form-institute），
  * 无需在 apply() 中重复注册；选中该模式即自动启用本插件完整工作流。
  *
  * 不注册 ask_user_question：该工具由 DSH 核心 dsh-tool-ask-user 提供，
@@ -23,7 +23,7 @@ import { installSkills } from './src/skills.js'
 import { registerTools } from './src/tools.js'
 import { registerPromptSection } from './src/prompt.js'
 
-export const name = 'dsh-product-design-workflow'
+export const name = 'dsh-design-form-institute'
 // tools / systemPrompt 为 dsh-base 的核心服务，安全声明为硬依赖；
 // skills / subagents / workflowEngine / userQuestions 按需可选获取，
 // 保证在 headless / sdk-minimal 等精简 profile 下也能加载。
@@ -50,7 +50,7 @@ export function apply(ctx, config = {}) {
       for (const dispose of disposers.reverse()) {
         try { dispose() } catch { /* 单个卸注册失败不阻断其它 */ }
       }
-    }, 'dsh-product-design-workflow: dispose registrations')
+    }, 'dsh-design-form-institute: dispose registrations')
   }
 
   return {

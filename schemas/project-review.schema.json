@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Leonghuaping/dsh-product-design-workflow/schemas/project-review.schema.json",
+  "$id": "https://github.com/Leonghuaping/dsh-design-form-institute/schemas/project-review.schema.json",
   "title": "ProjectReview",
   "type": "object",
   "required": ["productType", "form", "competitors", "intents", "newFeatures", "scopeRecommendation", "scopeRationale", "conflicts"],
