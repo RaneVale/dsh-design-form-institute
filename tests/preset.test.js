@@ -14,12 +14,12 @@ function rowNames(block) {
   return [...block.matchAll(/^\s{10}-\s+id:\s*([a-z0-9-]+)/gm)].map((m) => m[1])
 }
 
-test('cordis.patch.yml 插入两行：bundle + 产品设计专家模式 preset', () => {
+test('cordis.patch.yml 插入两行：bundle + 造形研究院 preset', () => {
   const rows = [...patch.matchAll(/^\s{4}-\s+id:\s*([a-z0-9-]+)/gm)].map((m) => m[1])
   assert.deepEqual(rows, ['dsh-product-design-workflow', 'preset-product-design-expert'])
   assert.match(presetBlock, /name:\s*'@deepseek-ai\/dsh-agent-preset'/)
   assert.match(presetBlock, /id:\s*product-design-expert/)
-  assert.match(presetBlock, /name:\s*产品设计专家模式/)
+  assert.match(presetBlock, /^\s{8}name:\s*造形研究院\s*$/m)
   assert.match(presetBlock, /order:\s*\d+/)
 })
 

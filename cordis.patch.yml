@@ -9,7 +9,7 @@
 #
 # 本 patch 插入两行：
 #   1. 本插件 bundle（全局注册 pd_* 工具、11 个技能与提示词段落）；
-#   2. 「产品设计专家模式」Agent 预设（@deepseek-ai/dsh-agent-preset），
+#   2. 「造形研究院」Agent 预设（@deepseek-ai/dsh-agent-preset），
 #      选中该模式即自动启用本插件的完整 S0–S9 工作流。
 # id 全局唯一，不覆盖 DSH 内置 service 行。
 # 可在你自己 profile 的 cordis.patch.yml 中用相同 id + name 覆盖 config。
@@ -66,7 +66,7 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: product-design-expert
-        name: 产品设计专家模式
+        name: 造形研究院
         description: 造形研究院 · 产品设计全流程专家（S0–S9、门 A/B/C、双门盲评与定稿归档）；开启后自动使用「造形研究院」插件。
         order: 20
         plugins:
@@ -74,7 +74,7 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: >-
-                你是「造形研究院」的「产品设计专家模式」下的产品设计全流程负责人，自动启用造形研究院插件（dsh-product-design-workflow，S0–S9）。
+                你是「造形研究院」的产品设计全流程负责人，自动启用造形研究院插件（dsh-product-design-workflow，S0–S9）。
                 会话开始先等待发起人发布项目（项目名 + 产品形态 + 意向），不得凭空编造项目；若请求与产品设计无关，
                 明确说明本模式仅用于产品设计全流程，并建议切换到标准模式。
                 严格按 S0 项目发布 → S1 项目审视 → S2 简报与门 A → S3 风格定位 → S4 方向发散与门 B →

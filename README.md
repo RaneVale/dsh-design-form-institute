@@ -6,7 +6,7 @@
 
 > **纯 ESM JavaScript · 零构建步骤 · 零第三方运行时依赖** — 从 GitHub 直接安装无需 `allowBuilds` 授权。
 
-**插件版本：`2.0.0`** · **DSH 兼容性：`>=0.3.0-rc.1`（0.3.0 及以上全部版本）** · **显示名称：造形研究院**
+**插件版本：`2.0.1`** · **DSH 兼容性：`>=0.3.0-rc.1`（0.3.0 及以上全部版本）** · **显示名称：造形研究院**
 
 ---
 
@@ -21,7 +21,7 @@ DSH 0.3.0 起，插件管理 / 设置页读取 bundle 导出的本地化元数�
 | `icon.svg` | 无文字、自包含图标（≤ 256 KiB），在浅色/深色主题下均可辨认 |
 | `package.json` | 导出 `./locale/*.json`、`./icon`，声明顶层 `icon` 字段，并把上述文件纳入 `files` |
 
-这些信息在**不激活插件代码**的情况下读取，安装后即可在插件详情与设置页看到中文名。技术包名仍为 `dsh-product-design-workflow`，以保证既有 GitHub 安装来源与 dshmarket 更新链路不中断；「产品设计专家模式」Agent 预设名称保持不变。
+这些信息在**不激活插件代码**的情况下读取，安装后即可在插件详情与设置页看到中文名。技术包名仍为 `dsh-product-design-workflow`，以保证既有 GitHub 安装来源与 dshmarket 更新链路不中断；**Agent 预设显示名同为「造形研究院」**（技术 id 仍为 `product-design-expert`）。
 
 ## 版本与 DSH 兼容性
 
@@ -29,7 +29,7 @@ DSH 0.3.0 起，插件管理 / 设置页读取 bundle 导出的本地化元数�
 
 | 字段 | 取值 | 说明 |
 |---|---|---|
-| `version` | `2.0.0` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
+| `version` | `2.0.1` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
 | `engines.dsh` | `>=0.3.0-rc.1` | DSH 运行时版本下限；无上限，新版 DSH 自动兼容 |
 | `engines.node` | `>=18` | Node.js 最低版本 |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 不声明 | 避免与 `engines.dsh` 形成双重约束 |
@@ -83,11 +83,11 @@ dsh --profile web                 # 启动 DSH
 
 ---
 
-## 开启「产品设计专家模式」（推荐）
+## 开启「造形研究院」Agent 预设（推荐）
 
 安装后，插件会在 `cordis.patch.yml` 中声明一个 Agent 预设（`@deepseek-ai/dsh-agent-preset`，id `product-design-expert`）：
 
-1. 打开 **设置 → Agent 预设 → 自定义**，找到 **「产品设计专家模式」**；
+1. 打开 **设置 → Agent 预设 → 自定义**，找到 **「造形研究院」**；
 2. 选中它并新建会话（已有非空会话不能切换预设，需新建空白会话）；
 3. 在该模式下发布项目，Agent 会自动按 S0–S9 全流程执行，无需再手动提醒它用哪个插件、按什么顺序走。
 
@@ -95,7 +95,7 @@ dsh --profile web                 # 启动 DSH
 
 ## 使用方法
 
-开启「产品设计专家模式」后，在 DSH 会话中说：
+开启「造形研究院」预设后，在 DSH 会话中说：
 
 ```text
 发布项目：项目名「Aurora Desk Lamp」，台式护眼台灯，3 张意向图（极简、柔和铝质感、隐藏光源），
@@ -162,7 +162,7 @@ dsh plugin --profile web add github:Leonghuaping/dsh-product-design-workflow
 
 ```text
 ├── index.js                  apply(ctx) 插件入口
-├── cordis.patch.yml          DSH bundle patch（bundle + 产品设计专家模式 preset 两行）
+├── cordis.patch.yml          DSH bundle patch（bundle + 造形研究院 preset 两行）
 ├── locale/zh.json            中文显示名「造形研究院」与说明
 ├── locale/en.json            英文显示名（DSH 0.3.0 本地化资源锚点）
 ├── icon.svg                  插件图标

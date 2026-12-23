@@ -10,7 +10,7 @@
  *   - ctx.skills  : 11 个 SKILL.md（内存注册 + 可选 $DSH_HOME/skills 非覆盖安装）
  *   - ctx.systemPrompt : 根 agent 的模式契约 / S0–S9 / 三道门 / P0 规则指令段
  *
- * 「产品设计专家模式」Agent 预设由 cordis.patch.yml 中的
+ * 「造形研究院」Agent 预设由 cordis.patch.yml 中的
  * @deepseek-ai/dsh-agent-preset 声明行提供（id: product-design-expert），
  * 无需在 apply() 中重复注册；选中该模式即自动启用本插件完整工作流。
  *

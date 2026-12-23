@@ -24,7 +24,7 @@
 
 | 字段 | 作用 | 本插件取值 |
 |---|---|---|
-| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `2.0.0` |
+| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `2.0.1` |
 | `engines.dsh` | 声明支持的 DSH 运行时 SemVer 范围；不满足时安装/启动拒绝或跳过整层 | `>=0.3.0-rc.1`（0.3.0 及以上，无上限） |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 未声明 `engines.dsh` 时才由 DSH 逐项校验；此处不重复约束 | **不声明** |
 | `engines.node` | Node.js 最低版本 | `>=18` |
@@ -34,6 +34,13 @@
 本版本起放弃 `0.2.2` 支持，按 DSH `0.3.0` 的展示元数据规范（`locale/en.json` 锚点 + `locale/zh.json` 中文名 + `icon.svg`）提供中文显示名；不 import `@deepseek-ai/dsh*` 内部实现，不设 `engines.dsh` 上限，因此 DSH 升级不会锁死本插件。
 
 ---
+
+## 2.0.1
+
+- **Agent 预设显示名同步为「造形研究院」**：`cordis.patch.yml` 中预设 `config.name` 由「产品设计专家模式」改为「造形研究院」，与插件中文显示名（`locale/zh.json` 的 `meta.title`）保持一致；在「设置 → Agent 预设 → 自定义」中直接选「造形研究院」即可启用完整 S0–S9 流程。
+- 预设技术标识 `config.id: product-design-expert` 与 patch 行 `preset-product-design-expert` 保持不变，不影响既有配置引用与 dshmarket 更新链路。
+- 同步更新 `locale/zh.json`、`locale/en.json`、`src/prompt.js`、`index.js`、`README.md`、`INSTALL.md`、`docs/architecture.md` 中的名称表述，以及 `scripts/check.js`、`tests/preset.test.js`、`tests/locale.test.js` 守卫。
+- 按版本递增规则，本次为显示名称小变动：`2.0.0` → `2.0.1`。
 
 ## 2.0.0
 

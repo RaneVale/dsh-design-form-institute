@@ -6,7 +6,7 @@ import { homedir } from 'node:os'
 import { join, isAbsolute } from 'node:path'
 
 /** 插件自身 SemVer，与 DSH 运行时版本无关；每次修改均须按 SemVer 递增并同步 package.json.version */
-export const PLUGIN_VERSION = '2.0.0'
+export const PLUGIN_VERSION = '2.0.1'
 
 export const DEFAULTS = Object.freeze({
   projectsDir: 'projects',

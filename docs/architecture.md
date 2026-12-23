@@ -8,11 +8,11 @@ DSH 官方文档《打包与安装插件》明确指出：从 GitHub 安装（`d
 - 全部运行时代码为原生 ESM `.js`，`main` 指向 `./index.js`；
 - **无 `build` / `prepare` 脚本、无第三方 npm 依赖**；
 - `package.json` 声明 `dsh.bundle.patch = "./cordis.patch.yml"`；
-- `cordis.patch.yml` 插入两行：`id: dsh-product-design-workflow`（bundle 本体）与 `id: preset-product-design-expert`（`@deepseek-ai/dsh-agent-preset` 声明，即「产品设计专家模式」）；
+- `cordis.patch.yml` 插入两行：`id: dsh-product-design-workflow`（bundle 本体）与 `id: preset-product-design-expert`（`@deepseek-ai/dsh-agent-preset` 声明，显示名「造形研究院」）；
 - `engines.dsh: ">=0.3.0-rc.1"`：按最新 DSH 规范设计，兼容 0.3.0 及以上全部版本（无上限）；下限含 `0.3.0-rc.1` 是为了兼容 0.3.0 预发布运行时（SemVer 中 `0.3.0-rc.1 < 0.3.0`）。按 `@deepseek-ai/dsh-app-boot` 规则，不满足时整层会被跳过并列入 `skippedBundles`，`npm run check` 与 `tests/compatibility.test.js` 持续校验兼容性矩阵；
 - 中文显示名：DSH 0.3.0 的 `@deepseek-ai/dsh-app-boot` `readPluginMeta` 以 `${specifier}/locale/en.json` 为锚点扫描同目录语言文件并读取 `meta.title` / `meta.description`，同时支持顶层 `icon` 字段或 `./icon` 导出。本包导出 `./locale/*.json` 与 `./icon`，`locale/zh.json` 的 `meta.title` 为「造形研究院」，不激活插件代码即可在插件管理 / 设置页显示中文名；
 - 不声明 `@deepseek-ai/dsh*` peer 范围，避免与 `engines.dsh` 形成双重约束；不 import `@deepseek-ai/dsh*` 内部实现，仅使用 0.3.0 已存在的稳定核心服务，确保新版 DSH 不锁死本插件；
-- `version: 2.0.0` 是插件自身 SemVer，与 DSH 运行时版本无关，在 `src/config.js` 的 `PLUGIN_VERSION` 中同步并由 `npm run check` 校验一致；每次修改都必须按 CHANGELOG 中的 SemVer 递增规则升版（小变动改末位、中变动改minor、大变动改major）。
+- `version: 2.0.1` 是插件自身 SemVer，与 DSH 运行时版本无关，在 `src/config.js` 的 `PLUGIN_VERSION` 中同步并由 `npm run check` 校验一致；每次修改都必须按 CHANGELOG 中的 SemVer 递增规则升版（小变动改末位、中变动改minor、大变动改major）。
 
 结果：本人执行 `dsh plugin --profile web add ./dsh-product-design-workflow` 可装；别人执行 `dsh plugin --profile web add github:Leonghuaping/dsh-product-design-workflow` 同样可装，无需构建授权。
 
@@ -46,11 +46,11 @@ DSH 官方文档《打包与安装插件》明确指出：从 GitHub 安装（`d
 `src/providers.js` 支持 `none` / `openai` / `custom` 三类路由，密钥走环境变量（`apiKeyEnv`）。
 换 provider 只改 profile 的 `cordis.patch.yml`，不改工作流与技能。未配置时工具返回 `PROVIDER_NOT_CONFIGURED`，不伪造图片、VLM 结论或调研来源。
 
-## Agent 预设：产品设计专家模式
+## Agent 预设：造形研究院
 
 DSH 0.3.0 的「Agent 预设」不再扫描 `$DSH_HOME/.agent-presets` 目录，而是在 bundle patch 中声明 `@deepseek-ai/dsh-agent-preset` 行（内置 standard / ptc / minimal / cordis 即此形态）。本插件在 `cordis.patch.yml` 中声明 `preset-product-design-expert`：
 
-- `config.id: product-design-expert`，`name: 产品设计专家模式`，`order: 20`；
+- `config.id: product-design-expert`，`name: 造形研究院`，`order: 20`；
 - `plugins`: 继承标准模式 24 行（persona / 文件与终端 / 检索 / 技能 / 子代理 / 工作流 / `ask_user_question` / 压缩），`skill-filesystem.customSkillDirs` 额外挂载本插件随包 `skills/`；
 - `persona.prefix`: 固化 S0–S9 顺序、三道门、P1–P8、provider 诚实性与「先等待项目发布卡」约束；
 - `src/prompt.js` 的「模式契约」保证非专家模式只暴露 `pd_*` 工具，不自动触发设计流程，避免无模式约束时跑偏。

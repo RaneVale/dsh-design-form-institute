@@ -89,7 +89,7 @@ for (const file of jsFiles) {
 }
 info.push(`JS 语法检查: ${jsFiles.length} 个文件`)
 
-// 3. cordis.patch.yml（结构校验：bundle 行 + 产品设计专家模式 preset 行）
+// 3. cordis.patch.yml（结构校验：bundle 行 + 造形研究院 preset 行）
 const patch = readFileSync(join(ROOT, 'cordis.patch.yml'), 'utf8')
 check(/^- insert:/m.test(patch), 'cordis.patch.yml 缺少 insert 段')
 const insertRows = [...patch.matchAll(/^\s{4}-\s+id:\s*([a-z0-9-]+)/gm)].map((m) => m[1])
@@ -100,7 +100,7 @@ check(/name:\s*dsh-product-design-workflow/.test(patch), 'cordis.patch.yml 的 b
 const presetBlock = patch.slice(patch.indexOf('id: preset-product-design-expert'))
 check(/name:\s*'@deepseek-ai\/dsh-agent-preset'/.test(presetBlock), 'preset 行必须挂载 @deepseek-ai/dsh-agent-preset')
 check(/id:\s*product-design-expert/.test(presetBlock), 'preset config.id 必须为 product-design-expert')
-check(/name:\s*产品设计专家模式/.test(presetBlock), 'preset 展示名称必须为「产品设计专家模式」')
+check(/^\s{8}name:\s*造形研究院\s*$/m.test(presetBlock), 'preset 展示名称必须为「造形研究院」')
 check(/description:\s*.+/.test(presetBlock), 'preset 缺少 description')
 check(/order:\s*\d+/.test(presetBlock), 'preset 缺少 order')
 for (const required of [
@@ -112,7 +112,7 @@ for (const required of [
   '@deepseek-ai/dsh-tool-workflow',
   'dsh-product-design-workflow/package.json',
 ]) {
-  check(presetBlock.includes(required), `产品设计专家模式 preset 缺少必需组合项: ${required}`)
+  check(presetBlock.includes(required), `造形研究院 preset 缺少必需组合项: ${required}`)
 }
 const personaSection = presetBlock.slice(presetBlock.indexOf('id: persona'), presetBlock.indexOf('id: agent-instructions'))
 for (const keyword of ['S0', 'S9', 'pd_*', '门 A', '门 B', '门 C', 'provider']) {
