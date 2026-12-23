@@ -65,6 +65,19 @@ check(pkg.exports?.['./locale/*.json'] === './locale/*.json', 'exports 必须导
 check(pkg.icon === 'icon.svg' && pkg.exports?.['./icon'] === './icon.svg', 'package.json 缺少 icon 或 ./icon 导出')
 check(statSync(join(ROOT, 'icon.svg')).size <= 256 * 1024, 'icon.svg 超过 256 KiB 限制')
 check((pkg.files ?? []).includes('locale/*.json') && (pkg.files ?? []).includes('icon.svg'), 'files 必须包含 locale/*.json 与 icon.svg')
+// 客户端工作台入口：dsh.client + ./client 导出（左侧固定入口 / 主面板 / 设置分区）
+check(pkg.exports?.['./client'] === './client/client.js', 'exports 必须导出 ./client -> ./client/client.js')
+check(existsSync(join(ROOT, 'client', 'client.js')), '缺少 client/client.js 客户端入口')
+check(pkg.dsh?.client?.platform === 'web', 'package.json 缺少 dsh.client.platform = "web"')
+check(Array.isArray(pkg.dsh?.client?.inject), 'package.json 缺少 dsh.client.inject 数组')
+check((pkg.files ?? []).includes('client'), 'files 必须包含 client 目录')
+const clientJs = readFileSync(join(ROOT, 'client', 'client.js'), 'utf8')
+check(clientJs.includes('__ModuleLoader__.load('), 'client/client.js 必须以 window.__ModuleLoader__.load 格式加载')
+for (const slot of ['sidebar.panellist', 'main', 'settings.section']) {
+  check(clientJs.includes("'" + slot + "'"), 'client/client.js 缺少槽位注册: ' + slot)
+}
+check(clientJs.includes('/dsh-design-form-institute/api'), 'client/client.js 必须调用同源工作台 API 前缀')
+check(!/require\(['"](?!react['"])/.test(clientJs), 'client/client.js 只允许 require("react")，不得依赖第三方包')
 const FLOOR = '0.3.0-rc.1'
 const COMPAT_MATRIX = {
   '0.2.2': false, '0.3.0-alpha.1': false, '0.3.0-rc.0': false, '0.3.0-rc.1': true,
@@ -82,7 +95,7 @@ check(new Set(versionHeadings).size === versionHeadings.length, 'CHANGELOG.md �
 info.push(`manifest: ${pkg.name}@${pkg.version}, displayName(zh)=${zhLocale.meta?.title}, dshCompatibility=${pkg.engines?.dsh}, files=${pkg.files.length}, changelogVersions=${versionHeadings.length}`)
 
 // 2. JS 语法
-const jsFiles = [join(ROOT, 'index.js'), ...walk(join(ROOT, 'src'), (p) => p.endsWith('.js')),
+const jsFiles = [join(ROOT, 'index.js'), join(ROOT, 'client', 'client.js'), ...walk(join(ROOT, 'src'), (p) => p.endsWith('.js')),
   ...walk(join(ROOT, 'workflows'), (p) => p.endsWith('.js')),
   ...walk(join(ROOT, 'tests'), (p) => p.endsWith('.js')),
   ...walk(join(ROOT, 'scripts'), (p) => p.endsWith('.js'))]

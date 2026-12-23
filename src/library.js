@@ -1,0 +1,305 @@
+/**
+ * 母文件夹与素材库。
+ *
+ * 插件所有生成文件统一落在母文件夹（config.libraryDir，默认 $DSH_HOME/design-form-institute）：
+ *
+ *   <母文件夹>/
+ *     projects/<YYYYMMDD-HHmm>_<项目名>/    对话 / 工作流项目产出（时间 + 项目名）
+ *     workbench/<YYYYMMDD-HHmm>_<主题>/     图片工作台独立生成的批次
+ *     library/                              素材库（备份区，只读浏览）
+ *       index.json                          素材索引（元数据 + 相对路径）
+ *       workbench/<批次>/...                工作台生成文件
+ *       project/<项目目录>/...              工作台归入项目时的副本
+ *       chat/<项目目录>/...                 对话 / 工作流产出的自动备份
+ *
+ * 只做新增与索引，不覆盖已有文件（P8）。
+ */
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { resolveDshHome } from './config.js'
+import { sanitizeProjectName } from './state.js'
+
+export const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif'])
+
+export function formatStamp(date = new Date(), withSeconds = false) {
+  const p = (n, width = 2) => String(n).padStart(width, '0')
+  const base = `${date.getFullYear()}${p(date.getMonth() + 1)}${p(date.getDate())}-${p(date.getHours())}${p(date.getMinutes())}`
+  return withSeconds ? `${base}${p(date.getSeconds())}` : base
+}
+
+export function defaultLibraryDir(env = process.env) {
+  return join(resolveDshHome(env), 'design-form-institute')
+}
+
+export function resolveLibraryDir(config = {}, env = process.env) {
+  const raw = typeof config.libraryDir === 'string' ? config.libraryDir.trim() : ''
+  return raw ? resolve(raw) : resolve(defaultLibraryDir(env))
+}
+
+export function resolveProjectsRoot(config = {}, env = process.env) {
+  const lib = resolveLibraryDir(config, env)
+  const raw = typeof config.projectsDir === 'string' && config.projectsDir.trim() !== '' ? config.projectsDir.trim() : 'projects'
+  return isAbsolute(raw) ? resolve(raw) : resolve(lib, raw)
+}
+
+function toPosix(p) {
+  return p.split(sep).join('/')
+}
+
+function uniquePath(dir, name) {
+  const ext = extname(name)
+  const stem = name.slice(0, name.length - ext.length)
+  let candidate = join(dir, name)
+  let n = 2
+  while (existsSync(candidate)) {
+    candidate = join(dir, `${stem}-${n}${ext}`)
+    n++
+  }
+  return candidate
+}
+
+function readJson(file, fallback) {
+  if (!existsSync(file)) return fallback
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'))
+  } catch {
+    return fallback
+  }
+}
+
+function writeJsonAtomic(file, data) {
+  mkdirSync(dirname(file), { recursive: true })
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
+  writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', 'utf8')
+  renameSync(tmp, file)
+}
+
+export function createLibrary({ libraryDir, projectsRoot, now = () => new Date() } = {}) {
+  if (!libraryDir) throw new Error('createLibrary: 缺少 libraryDir')
+  const root = resolve(libraryDir)
+  const projects = resolve(projectsRoot ?? join(root, 'projects'))
+  const workbench = join(root, 'workbench')
+  const assetsRoot = join(root, 'library')
+  const indexFile = join(assetsRoot, 'index.json')
+  const projectsMapFile = join(projects, '.projects.json')
+
+  function ensureDirs() {
+    for (const d of [root, projects, workbench, assetsRoot, join(assetsRoot, 'workbench'), join(assetsRoot, 'chat'), join(assetsRoot, 'project')]) {
+      mkdirSync(d, { recursive: true })
+    }
+  }
+  ensureDirs()
+
+  // ---------- 项目文件夹：<时间>_<项目名> ----------
+
+  function loadProjectMap() {
+    return readJson(projectsMapFile, { version: 1, projects: {} })
+  }
+
+  function saveProjectMap(map) {
+    writeJsonAtomic(projectsMapFile, map)
+  }
+
+  /**
+   * 返回项目对应的项目子文件夹（绝对路径）。
+   * 首次创建时生成 `<YYYYMMDD-HHmm>_<项目名>` 目录并写入映射；之后同一项目复用该目录。
+   */
+  function ensureProjectFolder(project) {
+    const key = String(project ?? '').trim()
+    const safe = sanitizeProjectName(key)
+    const map = loadProjectMap()
+    const mapped = map.projects[key] ?? map.projects[safe]
+    if (mapped) {
+      const dir = join(projects, mapped)
+      mkdirSync(dir, { recursive: true })
+      if (!map.projects[key]) { map.projects[key] = mapped; saveProjectMap(map) }
+      return dir
+    }
+    // 兼容旧版目录（projects/<项目名>），存在则沿用
+    const legacy = join(projects, safe)
+    let folder
+    if (existsSync(legacy)) {
+      folder = safe
+    } else {
+      // 同一分钟内重建同名映射时复用既有目录
+      folder = `${formatStamp(now())}_${safe}`
+    }
+    const dir = join(projects, folder)
+    mkdirSync(dir, { recursive: true })
+    map.projects[key] = folder
+    map.projects[safe] = map.projects[safe] ?? folder
+    saveProjectMap(map)
+    return dir
+  }
+
+  function listProjects() {
+    const map = loadProjectMap()
+    const seen = new Set()
+    const out = []
+    for (const [name, folder] of Object.entries(map.projects)) {
+      if (seen.has(folder)) continue
+      seen.add(folder)
+      const dir = join(projects, folder)
+      if (!existsSync(dir)) continue
+      out.push({ name, folder, dir, createdAt: statSync(dir).birthtime?.toISOString?.() ?? null, updatedAt: statSync(dir).mtime.toISOString() })
+    }
+    return out.sort((a, b) => String(b.folder).localeCompare(String(a.folder)))
+  }
+
+  // ---------- 工作台批次 ----------
+
+  function createWorkbenchBatch(title) {
+    const stamp = formatStamp(now())
+    let label = '未命名'
+    try {
+      label = title && String(title).trim() ? sanitizeProjectName(title) : '未命名'
+    } catch {
+      label = '未命名'
+    }
+    let folder = `${stamp}_${label}`
+    let n = 2
+    while (existsSync(join(workbench, folder))) {
+      folder = `${stamp}-${n}_${label}`
+      n++
+    }
+    const dir = join(workbench, folder)
+    const backupDir = join(assetsRoot, 'workbench', folder)
+    mkdirSync(dir, { recursive: true })
+    mkdirSync(backupDir, { recursive: true })
+    return { folder, dir, backupDir }
+  }
+
+  // ---------- 素材库索引 ----------
+
+  function loadIndex() {
+    const data = readJson(indexFile, null)
+    if (!data || !Array.isArray(data.assets)) return { version: 1, updatedAt: null, assets: [] }
+    return data
+  }
+
+  function saveIndex(index) {
+    index.updatedAt = now().toISOString()
+    writeJsonAtomic(indexFile, index)
+  }
+
+  function relToRoot(abs) {
+    return toPosix(relative(root, abs))
+  }
+
+  function isInsideRoot(abs) {
+    const rel = relative(root, abs)
+    return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
+  }
+
+  function describeFile(abs, ext) {
+    let width = null
+    let height = null
+    try {
+      const bytes = readFileSync(abs)
+      if (ext === '.png' && bytes.length > 24 && bytes.toString('ascii', 1, 4) === 'PNG') {
+        width = bytes.readUInt32BE(16)
+        height = bytes.readUInt32BE(20)
+      }
+    } catch { /* 读尺寸失败不影响索引 */ }
+    let size = 0
+    try { size = statSync(abs).size } catch { /* ignore */ }
+    return { size, width, height }
+  }
+
+  /**
+   * 把一个文件登记进素材库。copyTo 指定备份目录（绝对路径）时先把文件复制进去，
+   * 之后索引记录的是素材库内的副本；不指定时直接索引原文件（须在母文件夹内）。
+   */
+  function addAsset({ absFile, copyTo = null, source, group = '', project = null, prompt = '', negativePrompt = '', model = '', provider = '', aspect = '', resolution = '', seed = null, note = '' }) {
+    if (!existsSync(absFile)) throw new Error(`素材文件不存在: ${absFile}`)
+    const name = basename(absFile)
+    const ext = extname(name).toLowerCase()
+    if (!IMAGE_EXTS.has(ext)) throw new Error(`不支持的素材类型: ${ext || '(无扩展名)'}`)
+    let stored = absFile
+    if (copyTo) {
+      mkdirSync(copyTo, { recursive: true })
+      const dest = uniquePath(copyTo, name)
+      copyFileSync(absFile, dest)
+      stored = dest
+    }
+    if (!isInsideRoot(stored)) throw new Error('素材必须位于插件母文件夹内')
+    const meta = describeFile(stored, ext)
+    const entry = {
+      id: `a_${now().getTime().toString(36)}_${randomUUID().slice(0, 8)}`,
+      createdAt: now().toISOString(),
+      source,                 // workbench | project | chat
+      name: basename(stored),
+      file: relToRoot(stored), // 相对母文件夹的 posix 路径
+      ext,
+      size: meta.size,
+      width: meta.width,
+      height: meta.height,
+      group,                  // 批次目录名 / 项目目录名
+      project: project ?? null,
+      prompt: String(prompt ?? ''),
+      negativePrompt: String(negativePrompt ?? ''),
+      model: String(model ?? ''),
+      provider: String(provider ?? ''),
+      aspect: String(aspect ?? ''),
+      resolution: String(resolution ?? ''),
+      seed: seed ?? null,
+      note: String(note ?? ''),
+    }
+    const index = loadIndex()
+    index.assets.push(entry)
+    saveIndex(index)
+    return entry
+  }
+
+  function listAssets({ source = '', limit = 500 } = {}) {
+    const index = loadIndex()
+    const items = index.assets
+      .filter((a) => (!source || source === 'all' ? true : a.source === source))
+      .slice()
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+    return items.slice(0, limit)
+  }
+
+  function getAsset(id) {
+    return loadIndex().assets.find((a) => a.id === id) ?? null
+  }
+
+  /** 把素材库内的相对路径解析为绝对路径；只允许 library / projects / workbench 子目录。 */
+  function resolveSafeFile(relPath) {
+    const rel = String(relPath ?? '').replace(/\\/g, '/').replace(/^\/+/, '')
+    if (!rel || rel.includes('..') || rel.includes('\0')) return null
+    const abs = resolve(root, rel)
+    if (!isInsideRoot(abs)) return null
+    const first = rel.split('/')[0]
+    if (!['library', 'projects', 'workbench'].includes(first)) return null
+    const ext = extname(abs).toLowerCase()
+    if (!IMAGE_EXTS.has(ext)) return null
+    if (!existsSync(abs)) return null
+    return abs
+  }
+
+  function stats() {
+    const index = loadIndex()
+    const bySource = {}
+    for (const a of index.assets) bySource[a.source] = (bySource[a.source] ?? 0) + 1
+    return { assets: index.assets.length, bySource, projects: listProjects().length }
+  }
+
+  return {
+    root,
+    projectsRoot: projects,
+    workbenchRoot: workbench,
+    assetsRoot,
+    indexFile,
+    ensureDirs,
+    ensureProjectFolder,
+    listProjects,
+    createWorkbenchBatch,
+    addAsset,
+    listAssets,
+    getAsset,
+    resolveSafeFile,
+    stats,
+  }
+}

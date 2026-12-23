@@ -6,9 +6,12 @@ import { homedir } from 'node:os'
 import { join, isAbsolute } from 'node:path'
 
 /** 插件自身 SemVer，与 DSH 运行时版本无关；每次修改均须按 SemVer 递增并同步 package.json.version */
-export const PLUGIN_VERSION = '3.0.3'
+export const PLUGIN_VERSION = '4.0.0'
 
 export const DEFAULTS = Object.freeze({
+  /** 插件母文件夹：留空 = $DSH_HOME/design-form-institute；所有生成文件都落在这里 */
+  libraryDir: '',
+  /** 项目子文件夹根：相对路径解析到母文件夹下 */
   projectsDir: 'projects',
   installSkillsToHome: true,
   promptOrder: 118,
@@ -71,6 +74,9 @@ export function normalizeConfig(input = {}) {
   }
   if (!['auto', 'A', 'B', 'C'].includes(cfg.defaultScope)) {
     throw new Error('dsh-design-form-institute: config.defaultScope 必须是 auto / A / B / C')
+  }
+  if (typeof cfg.libraryDir !== 'string' || cfg.libraryDir.includes('..')) {
+    throw new Error('dsh-design-form-institute: config.libraryDir 必须是字符串且不允许包含 ..')
   }
   if (typeof cfg.projectsDir !== 'string' || cfg.projectsDir.trim() === '') {
     throw new Error('dsh-design-form-institute: config.projectsDir 必须是非空字符串')

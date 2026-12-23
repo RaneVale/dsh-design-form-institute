@@ -24,7 +24,7 @@
 
 | 字段 | 作用 | 本插件取值 |
 |---|---|---|
-| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `3.0.3` |
+| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `4.0.0` |
 | `engines.dsh` | 声明支持的 DSH 运行时 SemVer 范围；不满足时安装/启动拒绝或跳过整层 | `>=0.3.0-rc.1`（0.3.0 及以上，无上限） |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 未声明 `engines.dsh` 时才由 DSH 逐项校验；此处不重复约束 | **不声明** |
 | `engines.node` | Node.js 最低版本 | `>=18` |
@@ -34,6 +34,22 @@
 本版本起放弃 `0.2.2` 支持，按 DSH `0.3.0` 的展示元数据规范（`locale/en.json` 锚点 + `locale/zh.json` 中文名 + `icon.svg`）提供中文显示名；不 import `@deepseek-ai/dsh*` 内部实现，不设 `engines.dsh` 上限，因此 DSH 升级不会锁死本插件。
 
 ---
+
+## 4.0.0
+
+- **新增左侧固定工作台「造形研究院」**（DSH 客户端插件，零构建、只依赖 react）：通过 `dsh.client` + `./client` 导出注册 `sidebar.panellist` 左侧入口、`main` 主面板与 `settings.section` 设置分区；可在「图片工作台」单独生图，也可切回对话用 S0–S9 流程干活，两者共用模型与素材库。
+- **插件母文件夹**：新增 `config.libraryDir`（默认 `$DSH_HOME/design-form-institute`），所有生成文件统一落在这里：
+  - `projects/<YYYYMMDD-HHmm>_<项目名>/`：每个项目一个子文件夹，以「时间_项目名」命名（首次创建时生成并持久化映射，同名复用）；
+  - `workbench/<YYYYMMDD-HHmm>_<主题>/`：图片工作台独立生成的批次；
+  - `library/`：素材库备份区（`index.json` + `workbench/` + `project/` + `chat/`）；对话 / 工作流通过 `pd_image_generate` 生成的文件会自动备份到 `library/chat/<项目文件夹>/` 并登记索引；
+  - `settings.json`：工作台设置。
+- **素材库（只读浏览）**：素材库页签展示全部生成文件（工作台 / 项目 / 对话备份），支持来源筛选、放大预览与元数据查看（时间、模型、比例、尺寸、提示词）；只读，不修改原文件。
+- **图片工作台**：提示词、负向提示词、主题（命名批次文件夹）、归属（独立工作台或归入某个对话项目）、模型选择、比例（1:1 / 4:3 / 3:4 / 16:9 / 9:16）、分辨率（1K / 2K）、张数（1–4），生成结果即时预览。
+- **设置页（默认喜好 + 生图模型 API 与优先级）**：默认比例 / 分辨率 / 张数 / 负向提示词 / 默认模型；可增删多个生图模型（名称、openai 或 custom、endpoint、apiKeyEnv、模型名、超时、启用），列表顺序即优先级（上移 / 下移），密钥只存环境变量名不存明文；修改后立即对工作台与对话中的 `pd_image_generate` 生效。
+- **provider 增强**：支持按 `modelId` → 默认喜好 → 优先级 → 配置文件兜底选模型；仅返回图片 URL 的 provider 也会下载后落盘；多张图按 `-2`、`-3` 命名并逐张登记素材库；负向提示词对 openai 类型以「避免出现：…」追加。
+- **新增工作台 HTTP API**（挂在 `ctx.webServer`，无 webServer 的 headless 环境自动跳过）：`GET /dsh-design-form-institute/api/{status,settings,assets,projects,file}`、`POST /dsh-design-form-institute/api/{settings,generate}`；POST 校验同源来源，文件读取限制在母文件夹内的图片。
+- 新增模块：`client/client.js`、`src/library.js`、`src/settings.js`、`src/webapi.js`；新增测试 `tests/library.test.js`、`tests/settings.test.js`、`tests/webapi.test.js`、`tests/client.test.js`；`scripts/check.js` 增加客户端入口与槽位守卫。
+- 按版本递增规则，本次为新增工作台与目录结构的大变动：`3.0.3` → `4.0.0`。
 
 ## 3.0.3
 

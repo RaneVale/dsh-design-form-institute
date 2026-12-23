@@ -46,10 +46,12 @@ function assertInside(base, target) {
   }
 }
 
-export function createStore({ root = 'projects', config = {}, cwd = process.cwd() } = {}) {
+export function createStore({ root = 'projects', config = {}, cwd = process.cwd(), projectDirResolver = null } = {}) {
   const baseRoot = isAbsolute(root) ? resolve(root) : resolve(cwd, root)
 
   function projectDir(project) {
+    // 母文件夹模式下由 library 统一分配项目子文件夹（<时间>_<项目名>）
+    if (typeof projectDirResolver === 'function') return resolve(projectDirResolver(project))
     return join(baseRoot, sanitizeProjectName(project))
   }
 

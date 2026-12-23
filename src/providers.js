@@ -3,9 +3,13 @@
  *
  * 图像生成 / VLM / 检索均通过配置路由与环境变量密钥接入；换 provider 不改工作流。
  * 未配置或调用失败时诚实返回结构化错误，绝不伪造图片、VLM 结论或调研来源。
+ *
+ * 图像生成支持多模型：由 options.resolveImage({ modelId }) 按「指定模型 → 默认喜好 → 优先级」
+ * 选出本次使用的模型（见 src/settings.js 的 pickImageModel）。
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { basename, dirname, extname, join } from 'node:path'
+import { sizeFor } from './settings.js'
 
 function unavailable(provider, message) {
   return { ok: false, error: 'PROVIDER_NOT_CONFIGURED', provider, message }
@@ -45,33 +49,118 @@ function imageDataUrl(filePath) {
   return `data:image/${ext};base64,${bytes.toString('base64')}`
 }
 
-export function createProviders(config, env = process.env) {
+/** 第 index 张图的落盘路径：首张用原路径，其余在扩展名前加 -2、-3… */
+function targetPathFor(outputPath, index) {
+  if (!outputPath) return null
+  if (index === 0) return outputPath
+  const ext = extname(outputPath)
+  return join(dirname(outputPath), `${basename(outputPath, ext)}-${index + 1}${ext || '.png'}`)
+}
+
+function guessExt(buffer) {
+  if (buffer.length >= 8 && buffer[0] === 0x89 && buffer[1] === 0x50) return '.png'
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8) return '.jpg'
+  if (buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF') return '.webp'
+  return ''
+}
+
+export function createProviders(config, env = process.env, options = {}) {
   const imageCfg = config.providers.imageGenerate
   const vlmCfg = config.providers.vlmAnalyze
   const webCfg = config.providers.webResearch
+  const resolveImage = typeof options.resolveImage === 'function' ? options.resolveImage : null
 
-  async function imageGenerate({ prompt, outputPath, size = '1024x1024', n = 1, seed = null }) {
-    if (imageCfg.type === 'none') {
-      return unavailable('imageGenerate', '未配置图像生成 provider；请在 cordis.patch.yml 的 providers.imageGenerate 中配置 openai/custom')
+  async function imageGenerate({
+    prompt, outputPath, size, aspect, resolution, n = 1, seed = null,
+    modelId = '', negativePrompt = '',
+  }) {
+    // 1. 选出本次使用的模型
+    let cfg = imageCfg
+    let picked = null
+    if (resolveImage) {
+      picked = resolveImage({ modelId })
+      if (!picked) {
+        return unavailable('imageGenerate', '未配置可用的图像生成模型；请到「造形研究院 → 设置」添加生图模型 API，或在 cordis.patch.yml 配置 providers.imageGenerate')
+      }
+      cfg = {
+        type: picked.type, endpoint: picked.endpoint, apiKeyEnv: picked.apiKeyEnv,
+        model: picked.model, timeoutMs: picked.timeoutMs,
+      }
+    } else if (imageCfg.type === 'none') {
+      return unavailable('imageGenerate', '未配置图像生成 provider；请在工作台「设置」添加模型，或在 cordis.patch.yml 的 providers.imageGenerate 中配置 openai/custom')
     }
-    const apiKey = imageCfg.apiKeyEnv ? env[imageCfg.apiKeyEnv] : undefined
-    if (imageCfg.type === 'openai' && !apiKey) return keyMissing(imageCfg.apiKeyEnv)
-    const body = imageCfg.type === 'openai'
-      ? { model: imageCfg.model || 'gpt-image-1', prompt, n, size }
-      : { prompt, outputPath, size, n, seed, model: imageCfg.model || undefined }
-    const result = await postJson(imageCfg.endpoint, body, { apiKey, timeoutMs: imageCfg.timeoutMs })
+    const modelLabel = picked ? { id: picked.id ?? '', label: picked.label ?? picked.model ?? '', model: picked.model ?? '' } : { id: '__config__', label: '配置文件默认', model: cfg.model ?? '' }
+
+    // 2. 密钥与参数
+    const apiKey = cfg.apiKeyEnv ? env[cfg.apiKeyEnv] : undefined
+    if (cfg.type === 'openai' && !apiKey) return keyMissing(cfg.apiKeyEnv || '（未填写 apiKeyEnv）')
+    const finalSize = size || (aspect || resolution ? sizeFor(aspect || '1:1', resolution || '1K', '1024x1024') : '1024x1024')
+    const cleanNegative = typeof negativePrompt === 'string' ? negativePrompt.trim() : ''
+
+    let body
+    if (cfg.type === 'openai') {
+      const fullPrompt = cleanNegative ? `${prompt}\n\n避免出现：${cleanNegative}` : prompt
+      body = { model: cfg.model || 'gpt-image-1', prompt: fullPrompt, n, size: finalSize }
+    } else {
+      body = {
+        prompt, negativePrompt: cleanNegative, outputPath, size: finalSize, n, seed,
+        model: cfg.model || undefined,
+      }
+    }
+
+    // 3. 调用
+    let result
+    try {
+      result = await postJson(cfg.endpoint, body, { apiKey, timeoutMs: cfg.timeoutMs })
+    } catch (error) {
+      return { ok: false, error: 'PROVIDER_REQUEST_FAILED', message: error instanceof Error ? error.message : String(error) }
+    }
     if (!result.ok) return result
+
+    // 4. 取图并落盘（b64_json 直接写；仅返回 url 时下载后写）
     const items = result.data?.data ?? result.data?.images ?? []
     if (!items.length) return { ok: false, error: 'PROVIDER_EMPTY_RESULT', message: 'provider 未返回图像' }
-    if (outputPath && items[0].b64_json) {
-      mkdirSync(dirname(outputPath), { recursive: true })
-      writeFileSync(outputPath, Buffer.from(items[0].b64_json, 'base64'))
+
+    const images = []
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i] ?? {}
+      let savedPath = null
+      let buffer = null
+      if (typeof item.b64_json === 'string' && item.b64_json) {
+        buffer = Buffer.from(item.b64_json, 'base64')
+      } else if (typeof item.url === 'string' && item.url && outputPath) {
+        try {
+          const resp = await fetch(item.url, { signal: AbortSignal.timeout(cfg.timeoutMs) })
+          if (resp.ok) buffer = Buffer.from(await resp.arrayBuffer())
+        } catch { /* 下载失败则保留 url，不落盘 */ }
+      }
+      if (buffer && outputPath) {
+        let target = targetPathFor(outputPath, i)
+        const g = guessExt(buffer)
+        const curExt = extname(target).toLowerCase()
+        if (g && curExt !== g) target = target.slice(0, target.length - curExt.length) + g
+        else if (!curExt) target += g || '.png'
+        mkdirSync(dirname(target), { recursive: true })
+        writeFileSync(target, buffer)
+        savedPath = target
+      }
+      images.push({
+        url: item.url ?? null,
+        b64_json: item.b64_json ?? null,
+        outputPath: savedPath ?? (outputPath ?? null),
+        saved: Boolean(savedPath),
+      })
     }
+
     return {
       ok: true,
-      provider: imageCfg.type,
+      provider: cfg.type,
+      model: modelLabel.model,
+      modelId: modelLabel.id,
+      modelLabel: modelLabel.label,
+      size: finalSize,
       seed,
-      images: items.map((item) => ({ url: item.url ?? null, b64_json: item.b64_json ?? null, outputPath: outputPath ?? null })),
+      images,
       note: '图像来源与种子已记录，供多视角一致性追溯（FR-5.4/5.5）',
     }
   }
@@ -81,7 +170,7 @@ export function createProviders(config, env = process.env) {
       return unavailable('vlmAnalyze', '未配置 VLM provider；评审官必须能看图（§10.4），否则审美门失效')
     }
     const apiKey = vlmCfg.apiKeyEnv ? env[vlmCfg.apiKeyEnv] : undefined
-    if (vlmCfg.type === 'openai' && !apiKey) return keyMissing(vlmCfg.apiKeyEnv)
+    if (vlmCfg.type === 'openai' && !apiKey) return keyMissing(vlmCfg.apiKeyEnv || '（未填写 apiKeyEnv）')
     // P1 盲评：仅允许「定位 + 约束 + 强度档」，绝不透传生成提示词
     const safeContext = {
       positioning: blindContext.positioning ?? '',

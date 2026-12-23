@@ -6,7 +6,7 @@
 
 > **纯 ESM JavaScript · 零构建步骤 · 零第三方运行时依赖** — 从 GitHub 直接安装无需 `allowBuilds` 授权。
 
-**插件版本：`3.0.3`** · **DSH 兼容性：`>=0.3.0-rc.1`（0.3.0 及以上全部版本）** · **显示名称：造形研究院（中文界面）/ dsh-Design Form Institute（英文界面）**
+**插件版本：`4.0.0`** · **DSH 兼容性：`>=0.3.0-rc.1`（0.3.0 及以上全部版本）** · **显示名称：造形研究院（中文界面）/ dsh-Design Form Institute（英文界面）**
 
 ---
 
@@ -23,13 +23,57 @@ DSH 0.3.0 起，插件管理 / 设置页读取 bundle 导出的本地化元数�
 
 这些信息在**不激活插件代码**的情况下读取，安装后即可在插件详情与设置页看到中文名「造形研究院」（英文界面显示 `dsh-Design Form Institute`）。技术包名为 `dsh-design-form-institute`（npm 包名强制小写 kebab-case，是 DSH bundle specifier 与 dshmarket 更新链路的标识）；**Agent 预设显示名为「造形研究院」**（技术 id 为 `design-form-institute`）。整套界面与文案以中文为主，仅包名、工具名、provider 等必要技术标识保留英文。
 
+## 工作台（左侧固定入口「造形研究院」）
+
+安装后，DSH 左侧栏固定位置会出现 **「造形研究院」** 入口（未出现时刷新页面或重启 DSH 一次）。点开即进入工作台，三个页签：
+
+| 页签 | 能做什么 |
+|---|---|
+| **图片工作台** | 填提示词 / 负向提示词 / 主题，选模型、比例（1:1、4:3、3:4、16:9、9:16）、分辨率（1K / 2K）、张数（1–4），点「开始生成」即可出图；「归属」可选「独立工作台」或某个对话项目，归入项目时图片同时进入该项目文件夹 |
+| **素材库** | 只读浏览所有生成文件：工作台独立生成、归入项目、对话备份三类，可按来源筛选、点开大图看元数据（时间、模型、比例、尺寸、提示词） |
+| **设置** | 默认喜好（默认比例 / 分辨率 / 张数 / 负向提示词 / 默认模型）、生图模型 API 列表与优先级（上移 / 下移调整顺序，排在前面的先用；密钥只填环境变量名）、母文件夹路径 |
+
+**两种干活方式，共用同一套模型与素材库**
+- **对话方式**：在会话中选择「造形研究院」Agent 预设，按 S0–S9 走完整设计流程；`pd_image_generate` 生成的图落在项目子文件夹，并自动备份进素材库（标记「对话备份」）。
+- **工作台方式**：直接在「图片工作台」出图，不依赖对话；同样登记到素材库（标记「工作台」或「项目」）。
+
+### 母文件夹与目录结构
+
+插件所有生成文件统一保存在母文件夹（`config.libraryDir`，默认 `$DSH_HOME/design-form-institute`，可在 profile 配置层覆盖）：
+
+```text
+<母文件夹>/
+├── projects/
+│   └── 20261223-1820_Aurora/          每个项目一个子文件夹：<YYYYMMDD-HHmm>_<项目名>
+│       ├── 00_项目卡.md … 11_项目纪要.md
+│       └── 05_效果图/…                对话 / 工作流生成的效果图
+├── workbench/
+│   └── 20261223-1830_台灯探索/        图片工作台独立生成的批次：<时间>_<主题>
+├── library/                           素材库（备份区 + index.json 索引）
+│   ├── index.json
+│   ├── workbench/<批次>/…             工作台生成文件的副本
+│   ├── project/<项目文件夹>/…         工作台归入项目时的副本
+│   └── chat/<项目文件夹>/…            对话 / 工作流产出的自动备份
+└── settings.json                      工作台设置（默认喜好 + 生图模型列表）
+```
+
+> 项目文件夹以「时间_项目名」命名（如 `20261223-1820_Aurora`），首次创建时记录映射，之后同一项目复用同一文件夹；旧版 `projects/<项目名>` 目录若已存在会沿用。
+
+### 设置与模型优先级
+
+- 模型选择顺序：**本次指定模型 → 设置里的默认模型 → 启用模型中优先级最高（数字最小）→ 配置文件 `providers.imageGenerate` 兜底**。
+- 设置页可维护任意多个生图模型：显示名称、接口类型（`openai` 兼容 `/v1/images/generations` 或 `custom` 自定义 HTTP 服务）、endpoint、`apiKeyEnv`（密钥所在环境变量名）、模型名、超时、启用开关；「上移 / 下移」即调整优先级。
+- 密钥**不写入** `settings.json`，运行时从环境变量读取；未配置或缺少环境变量时接口如实返回 `PROVIDER_NOT_CONFIGURED` / `PROVIDER_KEY_MISSING`，不会伪造图片。
+- 修改设置后立即对图片工作台与对话中的 `pd_image_generate` 生效（无需重启）。
+- 直接改配置文件也可以：`cordis.patch.yml` 的 `providers.imageGenerate` 仍作为兜底模型生效。
+
 ## 版本与 DSH 兼容性
 
 **设计基线：按最新版 DSH 规范设计，运行时兼容 `0.3.0-rc.1` 及以上所有版本（不设上限）。**
 
 | 字段 | 取值 | 说明 |
 |---|---|---|
-| `version` | `3.0.3` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
+| `version` | `4.0.0` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
 | `engines.dsh` | `>=0.3.0-rc.1` | DSH 运行时版本下限；无上限，新版 DSH 自动兼容 |
 | `engines.node` | `>=18` | Node.js 最低版本 |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 不声明 | 避免与 `engines.dsh` 形成双重约束 |
@@ -134,13 +178,15 @@ dsh plugin --profile web add github:RaneVale/dsh-design-form-institute
 
 ## 配置图像生成 / VLM / 检索 provider
 
-默认 `type: none`，工具会如实返回 `PROVIDER_NOT_CONFIGURED`，**不伪造图片、评分或调研来源**。
+生图模型推荐在**工作台 → 设置**里配置（支持多模型与优先级，存到母文件夹 `settings.json`）；也可以继续用下面的配置文件方式，它作为兜底模型生效。默认 `type: none`，工具会如实返回 `PROVIDER_NOT_CONFIGURED`，**不伪造图片、评分或调研来源**。
 在 profile 的 `cordis.patch.yml`（或本包 patch 的 config 覆盖）中配置：
 
 ```yaml
 - id: dsh-design-form-institute
   name: dsh-design-form-institute
   config:
+    libraryDir: ''            # 母文件夹，留空 = $DSH_HOME/design-form-institute
+    projectsDir: projects     # 相对母文件夹，即 <母文件夹>/projects
     providers:
       imageGenerate:
         type: openai
@@ -173,8 +219,10 @@ dsh plugin --profile web add github:RaneVale/dsh-design-form-institute
 ├── locale/zh.json            中文显示名「造形研究院」与说明
 ├── locale/en.json            英文显示名（DSH 0.3.0 本地化资源锚点）
 ├── icon.svg                  插件图标
-├── package.json              dsh.bundle manifest
-├── src/                      确定性规则、状态、provider、工具、技能注入、提示词
+├── package.json              dsh.bundle + dsh.client manifest
+├── client/client.js          工作台界面（左侧固定入口 / 图片工作台 / 素材库 / 设置，零构建）
+├── src/                      确定性规则、状态、provider、工具、技能注入、提示词、
+│                             母文件夹与素材库(library)、设置与模型优先级(settings)、工作台 API(webapi)
 ├── skills/                   11 个 SKILL.md（项目审视、简报、DNA、草图、DFM、审美、报告、修改单、提案、交接、门禁）
 ├── workflows/                S0–S9 四段工作流脚本
 ├── subagents/                8 个角色定义（含盲评边界与模型路由）

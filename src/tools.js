@@ -4,7 +4,9 @@
  * 命名统一 pd_ 前缀，避免与 DSH 内置工具冲突。
  * ask_user_question 由 DSH 核心提供，这里只生成合规题单（pd_gate_questions）。
  */
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { createProviders } from './providers.js'
+import { pickImageModel } from './settings.js'
 import {
   decideScope, planGateAQuestions, checkReviewCompleteness, checkOrthogonality,
   checkDirectionPortfolio, evaluateG1, aggregateG2, versionNext,
@@ -41,8 +43,13 @@ function renderReviewCard(review, completeness) {
     `- 不可照搬：${mdList(review.doNotCopy)}\n`
 }
 
-export function registerTools(ctx, config, store) {
-  const providers = createProviders(config)
+export function registerTools(ctx, config, store, deps = {}) {
+  /** 按「指定模型 → 默认喜好 → 优先级」选出本次生图模型；未配置时返回 null */
+  const resolveImage = ({ modelId } = {}) => {
+    const settings = deps.settingsStore ? deps.settingsStore.load() : { preferences: {}, imageModels: [] }
+    return pickImageModel(config, settings, modelId ?? '')
+  }
+  const providers = deps.providers ?? createProviders(config, process.env, { resolveImage })
   const disposers = []
 
   function register(spec) {
@@ -370,17 +377,21 @@ export function registerTools(ctx, config, store) {
   // 可替换 provider 工具
   register({
     name: 'pd_image_generate',
-    description: 'S5 效果图生成（可替换 provider）；预算硬上限保护，未配置时诚实返回 PROVIDER_NOT_CONFIGURED。',
+    description: 'S5 效果图生成（可替换 provider，按工作台设置的模型优先级选模型）；图片落在项目目录 05_效果图/ 内并自动备份到素材库；预算硬上限保护，未配置时诚实返回 PROVIDER_NOT_CONFIGURED。',
     parameters: {
       type: 'object',
       properties: {
         project: { type: 'string' },
         prompt: { type: 'string' },
-        outputPath: { type: 'string' },
+        outputPath: { type: 'string', description: '相对项目目录的输出路径，例如 05_效果图/Aurora_L1.png' },
         directionId: { type: 'string' },
         strength: { type: 'string', enum: ['L1', 'L2', 'L3'] },
         seed: { type: ['string', 'number'] },
         size: { type: 'string' },
+        aspect: { type: 'string', description: '画面比例：1:1 / 4:3 / 3:4 / 16:9 / 9:16' },
+        resolution: { type: 'string', description: '分辨率档位：1K / 2K' },
+        negativePrompt: { type: 'string', description: '负向提示词（不想出现的元素）' },
+        modelId: { type: 'string', description: '指定生图模型（工作台设置里的模型 id）；留空则按默认喜好与优先级' },
       },
       required: ['project', 'prompt', 'outputPath'],
     },
@@ -388,9 +399,57 @@ export function registerTools(ctx, config, store) {
       const budget = store.getBudget(args.project)
       const guard = budgetCheck(budget, config)
       if (!guard.ok) return { ok: false, error: 'BUDGET_EXCEEDED', reasons: guard.reasons }
-      const result = await providers.imageGenerate(args)
-      if (result.ok) store.consumeBudget(args.project, 'images')
-      return result
+      const projectDir = store.ensureProject(args.project)
+      const relOut = typeof args.outputPath === 'string' ? args.outputPath.trim() : ''
+      if (!relOut) return { ok: false, error: 'INVALID_OUTPUT_PATH', message: 'outputPath 必填（相对项目目录的路径）' }
+      const absOut = resolve(projectDir, relOut)
+      const inside = absOut === resolve(projectDir) || absOut.startsWith(resolve(projectDir) + sep)
+      if (!inside) return { ok: false, error: 'INVALID_OUTPUT_PATH', message: 'outputPath 必须位于项目目录内' }
+
+      const settings = deps.settingsStore ? deps.settingsStore.load() : { preferences: {} }
+      const prefs = settings.preferences ?? {}
+      const negativePrompt = typeof args.negativePrompt === 'string' ? args.negativePrompt : (prefs.negativePrompt ?? '')
+      const aspect = args.aspect ?? prefs.aspect
+      const resolution = args.resolution ?? prefs.resolution
+      const result = await providers.imageGenerate({
+        ...args,
+        outputPath: absOut,
+        negativePrompt,
+        aspect,
+        resolution,
+      })
+      if (!result.ok) return result
+
+      store.consumeBudget(args.project, 'images')
+
+      // 对话 / 工作流产出：自动备份一份到素材库（library/chat/<项目目录>/...）
+      const backups = []
+      if (deps.library && Array.isArray(result.images)) {
+        const projectFolder = basename(projectDir)
+        for (const img of result.images) {
+          if (!img.saved || !img.outputPath) continue
+          try {
+            const rel = relative(projectDir, img.outputPath)
+            const entry = deps.library.addAsset({
+              absFile: img.outputPath,
+              copyTo: join(deps.library.assetsRoot, 'chat', projectFolder, dirname(rel)),
+              source: 'chat',
+              group: projectFolder,
+              project: args.project,
+              prompt: args.prompt,
+              negativePrompt,
+              model: result.model ?? '',
+              provider: result.provider ?? '',
+              aspect: aspect ?? '',
+              resolution: resolution ?? '',
+              seed: args.seed ?? null,
+              note: '对话 / 工作流产出，自动备份到素材库',
+            })
+            backups.push(entry)
+          } catch { /* 单张备份失败不影响生成结果 */ }
+        }
+      }
+      return { ...result, projectDir, backups }
     },
   })
 

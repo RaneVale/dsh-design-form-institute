@@ -17,7 +17,9 @@
     - id: dsh-design-form-institute
       name: dsh-design-form-institute
       config:
-        # 项目产物根目录（相对路径基于当前工作区；也可用绝对路径）
+        # 插件母文件夹：留空 = $DSH_HOME/design-form-institute；生成图片、项目、素材库、设置都在这里
+        libraryDir: ''
+        # 项目产物根目录（相对路径解析到母文件夹下，即 <母文件夹>/projects；也可用绝对路径）
         projectsDir: projects
         # 是否把随包 11 个 SKILL.md 安装到 $DSH_HOME/skills/<name>/SKILL.md
         # 只新增不覆盖已有文件；设为 false 时仅做内存注册
@@ -42,6 +44,7 @@
         # 并发上限
         maxParallelAgents: 3
         # 可替换 provider：image_generate / vlm_analyze / web_research
+        # 生图模型也可以在工作台「设置」里添加多个模型并排优先级（保存在 <母文件夹>/settings.json，优先于此处兜底）
         # 未配置时对应工具诚实返回 PROVIDER_NOT_CONFIGURED，不伪造结果
         providers:
           imageGenerate:
