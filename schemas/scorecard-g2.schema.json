@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Leonghuaping/dsh-product-design-workflow/schemas/scorecard-g2.schema.json",
+  "title": "ScorecardG2",
+  "type": "object",
+  "required": ["candidateId", "reviewer", "scores", "total", "rank", "conclusion", "evidence"],
+  "properties": {
+    "candidateId": { "type": "string" },
+    "reviewer": { "type": "string" },
+    "scores": {
+      "type": "object",
+      "properties": {
+        "coherence": { "type": "number", "minimum": 1, "maximum": 5 },
+        "proportion": { "type": "number", "minimum": 1, "maximum": 5 },
+        "detail": { "type": "number", "minimum": 1, "maximum": 5 },
+        "cmf": { "type": "number", "minimum": 1, "maximum": 5 },
+        "identity": { "type": "number", "minimum": 1, "maximum": 5 },
+        "emotion": { "type": "number", "minimum": 1, "maximum": 5 },
+        "extendability": { "type": "number", "minimum": 1, "maximum": 5 }
+      }
+    },
+    "total": { "type": "number", "minimum": 1, "maximum": 5 },
+    "rank": { "type": "integer", "minimum": 1 },
+    "conclusion": { "type": "string", "enum": ["recommend", "revise", "reject"] },
+    "evidence": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+  }
+}

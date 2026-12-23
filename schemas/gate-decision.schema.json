@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Leonghuaping/dsh-product-design-workflow/schemas/gate-decision.schema.json",
+  "title": "GateDecision",
+  "type": "object",
+  "required": ["gate", "signer", "decision", "at"],
+  "properties": {
+    "gate": { "type": "string", "enum": ["A", "B", "C"] },
+    "signer": { "type": "string" },
+    "decision": { "type": "string" },
+    "detail": { "type": "string" },
+    "resolution": { "type": "string" },
+    "at": { "type": "string", "format": "date-time" }
+  }
+}

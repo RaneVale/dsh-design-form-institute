@@ -1,0 +1,58 @@
+/**
+ * dsh-product-design-workflow
+ *
+ * DeepSeek Harness (DSH) 组合包入口：产品设计全流程 S0–S9 工作流。
+ * 纯 ESM JavaScript，零第三方运行时依赖，无 build / prepare 步骤，
+ * 可由 `dsh plugin --profile <name> add github:<owner>/dsh-product-design-workflow` 直接安装。
+ *
+ * 注册内容：
+ *   - ctx.tools   : 确定性规则工具 + 可替换 provider 适配器（pd_*）
+ *   - ctx.skills  : 11 个 SKILL.md（内存注册 + 可选 $DSH_HOME/skills 非覆盖安装）
+ *   - ctx.systemPrompt : 根 agent 的 S0–S9 / 三道门 / P0 规则指令段
+ *
+ * 不注册 ask_user_question：该工具由 DSH 核心 dsh-tool-ask-user 提供，
+ * 且只允许根 agent 在三道门调用；本插件提供 pd_gate_questions 生成合规题单。
+ */
+import { normalizeConfig } from './src/config.js'
+import { createStore } from './src/state.js'
+import { installSkills } from './src/skills.js'
+import { registerTools } from './src/tools.js'
+import { registerPromptSection } from './src/prompt.js'
+
+export const name = 'dsh-product-design-workflow'
+// tools / systemPrompt 为 dsh-base 的核心服务，安全声明为硬依赖；
+// skills / subagents / workflowEngine / userQuestions 按需可选获取，
+// 保证在 headless / sdk-minimal 等精简 profile 下也能加载。
+export const inject = ['tools', 'systemPrompt']
+
+export function apply(ctx, config = {}) {
+  const cfg = normalizeConfig(config)
+  const store = createStore({ root: cfg.projectsDir, config: cfg })
+  const disposers = []
+
+  // 1. 注入技能（内存注册 + 文件系统非覆盖安装）
+  const skillHandle = installSkills(ctx, cfg)
+  disposers.push(...skillHandle.disposers)
+
+  // 2. 注册确定性工具与 provider 适配器
+  disposers.push(...registerTools(ctx, cfg, store))
+
+  // 3. 注册根 agent 系统提示词段落
+  disposers.push(...registerPromptSection(ctx, cfg))
+
+  // 4. 插件卸载时撤销所有注册（Cordis effect 语义）；不删除已落盘的技能与项目文件
+  if (typeof ctx.effect === 'function') {
+    ctx.effect(() => () => {
+      for (const dispose of disposers.reverse()) {
+        try { dispose() } catch { /* 单个卸注册失败不阻断其它 */ }
+      }
+    }, 'dsh-product-design-workflow: dispose registrations')
+  }
+
+  return {
+    name,
+    config: cfg,
+    skills: skillHandle.names,
+    toolPrefix: 'pd_',
+  }
+}

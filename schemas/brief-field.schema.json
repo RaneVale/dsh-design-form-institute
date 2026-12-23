@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Leonghuaping/dsh-product-design-workflow/schemas/brief-field.schema.json",
+  "title": "BriefField",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["key", "value", "source", "confidence", "confirmed"],
+  "properties": {
+    "key": { "type": "string" },
+    "value": {},
+    "source": { "type": "string", "enum": ["user", "image", "product", "competitor", "research", "assumption"] },
+    "evidence": {
+      "type": "object",
+      "properties": {
+        "imageRefs": { "type": "array", "items": { "type": "string" } },
+        "quote": { "type": "string" },
+        "url": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "confirmed": { "type": "boolean" },
+    "conflict": { "type": ["string", "object", "null"] }
+  }
+}

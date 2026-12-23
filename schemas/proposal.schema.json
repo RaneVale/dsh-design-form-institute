@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Leonghuaping/dsh-product-design-workflow/schemas/proposal.schema.json",
+  "title": "Proposal",
+  "type": "object",
+  "required": ["projectMeta", "review", "brief", "dna", "baseline", "directions", "candidates", "reviews", "conflicts", "recommendation", "unresolved", "nextSteps"],
+  "properties": {
+    "projectMeta": { "type": "object" },
+    "review": { "$ref": "./project-review.schema.json" },
+    "brief": { "type": "array", "items": { "$ref": "./brief-field.schema.json" } },
+    "dna": { "$ref": "./style-dna.schema.json" },
+    "baseline": { "$ref": "./category-baseline.schema.json" },
+    "directions": { "type": "array", "items": { "$ref": "./direction.schema.json" } },
+    "candidates": { "type": "array", "items": { "$ref": "./candidate-card.schema.json" } },
+    "reviews": { "type": "array", "items": { "type": "object" } },
+    "conflicts": { "type": "array", "items": { "type": "object" } },
+    "recommendation": {
+      "type": "object",
+      "properties": {
+        "ranking": { "type": "array", "items": { "type": "string" } },
+        "reasons": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "unresolved": { "type": "array", "items": { "type": "string" } },
+    "nextSteps": { "type": "array", "items": { "type": "string" } }
+  }
+}

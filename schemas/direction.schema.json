@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Leonghuaping/dsh-product-design-workflow/schemas/direction.schema.json",
+  "title": "Direction",
+  "type": "object",
+  "required": ["id", "line", "positioning", "axes", "strengths"],
+  "properties": {
+    "id": { "type": "string" },
+    "line": { "type": "string", "enum": ["upgrade", "new"] },
+    "positioning": { "type": "string" },
+    "targetUsers": { "type": "string" },
+    "sellingPoints": { "type": "array", "items": { "type": "string" } },
+    "axes": {
+      "type": "object",
+      "required": ["volume", "line", "cmf"],
+      "properties": {
+        "volume": { "type": "string" },
+        "line": { "type": "string" },
+        "cmf": { "type": "string" }
+      }
+    },
+    "portfolioKind": { "type": "string", "enum": ["conservative", "avant-garde"] },
+    "strengths": { "type": "array", "items": { "type": "string", "enum": ["L1", "L2", "L3"] } },
+    "risks": { "type": "array", "items": { "type": "string" } }
+  }
+}

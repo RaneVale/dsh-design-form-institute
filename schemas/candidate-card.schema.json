@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Leonghuaping/dsh-product-design-workflow/schemas/candidate-card.schema.json",
+  "title": "CandidateCard",
+  "type": "object",
+  "required": ["id", "directionId", "strength", "brief", "transformAxes", "cmf", "costCraftAssumptions", "risks", "images", "version"],
+  "properties": {
+    "id": { "type": "string" },
+    "directionId": { "type": "string" },
+    "strength": { "type": "string", "enum": ["L1", "L2", "L3"] },
+    "brief": { "type": "string" },
+    "transformAxes": { "type": "array", "items": { "type": "string" } },
+    "cmf": { "type": "string" },
+    "costCraftAssumptions": { "type": "array", "items": { "type": "string" } },
+    "risks": { "type": "array", "items": { "type": "string" } },
+    "images": { "type": "array", "items": { "type": "string" } },
+    "seed": { "type": ["string", "number", "null"] },
+    "presentFeatureIds": { "type": "array", "items": { "type": "string" } },
+    "version": { "type": "string", "pattern": "^V[0-9]+\\.[0-9]+$" }
+  }
+}

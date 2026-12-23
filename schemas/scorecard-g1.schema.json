@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Leonghuaping/dsh-product-design-workflow/schemas/scorecard-g1.schema.json",
+  "title": "ScorecardG1",
+  "type": "object",
+  "required": ["candidateId", "reviewer", "scores", "verdict", "issues", "evidence"],
+  "properties": {
+    "candidateId": { "type": "string" },
+    "reviewer": { "type": "string" },
+    "scores": {
+      "type": "object",
+      "properties": {
+        "structure": { "type": ["string", "integer"] },
+        "process": { "type": ["string", "integer"] },
+        "cost": { "type": ["string", "integer"] },
+        "reg": { "type": ["string", "integer"] },
+        "assembly": { "type": ["string", "integer"] },
+        "ergonomics": { "type": ["string", "integer"] },
+        "ip": { "type": ["string", "integer"] }
+      }
+    },
+    "verdict": { "type": "string", "enum": ["red", "yellow", "green"] },
+    "issues": { "type": "array", "items": { "type": "object" } },
+    "evidence": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+  }
+}

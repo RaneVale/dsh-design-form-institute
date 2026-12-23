@@ -1,0 +1,20 @@
+name: Validate DSH Bundle
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Validate manifest, patch, skills, schemas and workflows
+        run: npm run check
+      - name: Run deterministic rule and host-load tests
+        run: npm test
+      - name: Verify publishable tarball contents
+        run: npm pack --dry-run

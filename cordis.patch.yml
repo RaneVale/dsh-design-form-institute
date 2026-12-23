@@ -1,0 +1,60 @@
+# dsh-product-design-workflow bundle patch
+#
+# 安装：
+#   dsh plugin --profile web add github:Leonghuaping/dsh-product-design-workflow
+#   dsh plugin --profile web add ./dsh-product-design-workflow   # 本地 checkout
+#
+# 本包是纯 ESM JavaScript，无 build / prepare 脚本，因此 GitHub 安装无需
+# pnpm-workspace.yaml 的 allowBuilds 授权。
+#
+# 本 patch 只插入一行；id 全局唯一，不覆盖 DSH 内置 service 行。
+# 可在你自己 profile 的 cordis.patch.yml 中用相同 id + name 覆盖 config。
+- insert:
+    - id: dsh-product-design-workflow
+      name: dsh-product-design-workflow
+      config:
+        # 项目产物根目录（相对路径基于当前工作区；也可用绝对路径）
+        projectsDir: projects
+        # 是否把随包 11 个 SKILL.md 安装到 $DSH_HOME/skills/<name>/SKILL.md
+        # 只新增不覆盖已有文件；设为 false 时仅做内存注册
+        installSkillsToHome: true
+        # 根 agent 系统提示词段落的排序值（越大越靠后）
+        promptOrder: 118
+        # 默认改造范围：auto | A | B | C（auto 由工作流判定建议，发起人门 A 确认）
+        defaultScope: auto
+        # 默认强度矩阵：3 方向 × 2 档；范围 A 为 2 变体 × 2 档
+        directionsPerRun: 3
+        strengthsPerDirection: 2
+        # 自动返工上限（≤2 轮含，第 3 轮起须发起人确认）
+        maxAutoReworkRounds: 2
+        # 门 C 修改轮次上限（≤2 轮含，第 3 轮起不自动继续）
+        maxRevisionRounds: 2
+        # 门 A 提问上限（有图无冲突为 0 题）
+        maxGateAQuestions: 3
+        # 预算硬上限（达到即停止并提示，不静默继续）
+        maxImages: 24
+        maxSubagents: 60
+        maxTotalReworkRounds: 4
+        # 并发上限
+        maxParallelAgents: 3
+        # 可替换 provider：image_generate / vlm_analyze / web_research
+        # 未配置时对应工具诚实返回 PROVIDER_NOT_CONFIGURED，不伪造结果
+        providers:
+          imageGenerate:
+            type: none
+            endpoint: ''
+            apiKeyEnv: ''
+            model: ''
+            timeoutMs: 120000
+          vlmAnalyze:
+            type: none
+            endpoint: ''
+            apiKeyEnv: ''
+            model: ''
+            timeoutMs: 90000
+          webResearch:
+            type: none
+            endpoint: ''
+            apiKeyEnv: ''
+            model: ''
+            timeoutMs: 30000

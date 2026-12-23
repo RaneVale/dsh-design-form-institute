@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Leonghuaping/dsh-product-design-workflow/schemas/revision-order.schema.json",
+  "title": "RevisionOrder",
+  "type": "object",
+  "required": ["id", "candidateId", "issue", "expectation", "priority", "type", "status"],
+  "properties": {
+    "id": { "type": "string" },
+    "candidateId": { "type": "string" },
+    "issue": { "type": "string" },
+    "expectation": { "type": "string" },
+    "priority": { "type": "string", "enum": ["P0", "P1", "P2"] },
+    "type": { "type": "string", "enum": ["局部", "方向级"] },
+    "status": { "type": "string", "enum": ["open", "in-progress", "done", "rejected"] },
+    "evidence": { "type": "array", "items": { "type": "string" } }
+  }
+}

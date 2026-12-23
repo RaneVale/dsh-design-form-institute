@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Leonghuaping/dsh-product-design-workflow/schemas/new-feature.schema.json",
+  "title": "NewFeature",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "type", "必现", "sizeImpact", "shapeDriven", "source", "confidence", "unconfirmed"],
+  "properties": {
+    "id": { "type": "string" },
+    "name": { "type": "string" },
+    "type": { "type": "string", "enum": ["功能", "结构", "界面", "材质", "场景", "合规"] },
+    "必现": { "type": "boolean" },
+    "sizeImpact": { "type": "string", "enum": ["无", "小", "大"] },
+    "shapeDriven": { "type": "boolean" },
+    "source": { "type": "string", "enum": ["用户告知", "AI推断"] },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "unconfirmed": { "type": "boolean" }
+  }
+}

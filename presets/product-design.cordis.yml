@@ -1,0 +1,24 @@
+# 可选能力检查/挂载片段（默认不启用，勿直接复制整段到 profile patch 覆盖已有行）
+#
+# 标准 web / desktop preset 通常已挂载 skill-filesystem、tool-skill、
+# dsh-tool-ask-user、dsh-tool-subagent、dsh-workflow-engine、dsh-tool-workflow。
+# 若你的 profile 未挂载工作流与子代理能力，可先运行：
+#   dsh --profile <name> --dump-config
+# 检查是否已有下列 id；仅在缺失时把对应行追加到 profile 的 cordis.patch.yml。
+#
+# - insert:
+#     - id: skill-filesystem
+#       name: '@deepseek-ai/dsh-skill-filesystem'
+#     - id: tool-skill
+#       name: '@deepseek-ai/dsh-tool-skill'
+#     - id: tool-ask-user
+#       name: '@deepseek-ai/dsh-tool-ask-user'
+#     - id: tool-subagent
+#       name: '@deepseek-ai/dsh-tool-subagent'
+#     - id: workflow-engine
+#       name: '@deepseek-ai/dsh-workflow-worker-thread'
+#       config:
+#         maxConcurrentAgents: 3
+#         maxTotalAgents: 60
+#     - id: tool-workflow
+#       name: '@deepseek-ai/dsh-tool-workflow'

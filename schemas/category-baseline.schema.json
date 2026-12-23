@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Leonghuaping/dsh-product-design-workflow/schemas/category-baseline.schema.json",
+  "title": "CategoryBaseline",
+  "type": "object",
+  "required": ["functions", "structure", "regulatory", "humanFactors", "costStructure", "confirmed"],
+  "properties": {
+    "functions": { "type": "array", "items": { "type": "string" } },
+    "structure": { "type": "array", "items": { "type": "string" } },
+    "regulatory": { "type": "array", "items": { "type": "string" } },
+    "humanFactors": { "type": "array", "items": { "type": "string" } },
+    "costStructure": { "type": "array", "items": { "type": "string" } },
+    "confirmed": { "type": "boolean" }
+  }
+}

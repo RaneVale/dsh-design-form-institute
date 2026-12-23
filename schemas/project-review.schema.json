@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Leonghuaping/dsh-product-design-workflow/schemas/project-review.schema.json",
+  "title": "ProjectReview",
+  "type": "object",
+  "required": ["productType", "form", "competitors", "intents", "newFeatures", "scopeRecommendation", "scopeRationale", "conflicts"],
+  "properties": {
+    "productType": { "type": "string" },
+    "form": { "type": "string" },
+    "existingProduct": { "type": ["string", "object", "null"] },
+    "competitors": { "type": "array", "items": { "type": ["string", "object"] } },
+    "intents": { "type": "array", "items": { "type": ["string", "object"] } },
+    "styleDnaSource": { "type": "string" },
+    "newFeatures": { "type": "array", "items": { "$ref": "./new-feature.schema.json" } },
+    "scopeRecommendation": { "type": "string", "enum": ["A", "B", "C"] },
+    "scopeRationale": { "type": "string" },
+    "conflicts": { "type": "array", "items": { "type": "object" } }
+  }
+}
