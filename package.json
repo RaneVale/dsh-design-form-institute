@@ -1,6 +1,6 @@
 {
   "name": "dsh-design-form-institute",
-  "version": "4.2.0",
+  "version": "2.1.2",
   "description": "造形研究院（dsh-Design Form Institute）：产品设计全流程插件 + 图片工作台 for DeepSeek Harness（DSH）。S0–S9 阶段工作流、三道门、双门盲评、自动返工、定稿交付与归档；左侧工作台支持图片生成、素材库与多模型优先级设置。纯 ESM JavaScript，无构建步骤，可从 GitHub 直接安装。",
   "icon": "icon.svg",
   "type": "module",

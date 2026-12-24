@@ -49,7 +49,7 @@ function makeApi(libraryDir, env = { STUB_IMG_KEY: 'test-key' }, { seedDir = tru
   const providers = createProviders(config, env, {
     resolveImage: ({ modelId } = {}) => pickImageModel(config, settingsStore.load(), modelId ?? ''),
   })
-  const api = createApi({ config, store, library, settingsStore, providers, version: '4.2.0' })
+  const api = createApi({ config, store, library, settingsStore, providers, version: '2.1.2' })
   return { config, library, settingsStore, store, providers, api, dataDir, workspaceRoot }
 }
 
@@ -155,7 +155,7 @@ test('工作台 API：每个 path 只注册一条路由（重复注册不抛错�
   const saved = []
   const origRegister = web.register
   web.register = (route) => { const off = origRegister(route); saved.push(route); return off }
-  const disposers = registerWebApi({ webServer: web }, { config, store, library, settingsStore, providers, version: '4.1.0' })
+  const disposers = registerWebApi({ webServer: web }, { config, store, library, settingsStore, providers, version: '2.1.2' })
   // 关键回归：真实宿主同一 path 重复注册会抛错，之前 GET/POST 两条 /settings 导致后面的 /assets 等全部没挂上（404）
   assert.equal(web.routes.size, 6)
   assert.equal(disposers.length, 6)

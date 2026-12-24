@@ -39,6 +39,7 @@ check(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(pkg.version ?? ''), 'package.js
 check(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(pkg.name ?? ''), 'package.json.name 必须为全小写 kebab-case（npm 包名不允许大写与空格）')
 check(pkg.name === 'dsh-design-form-institute', 'package.json.name 必须为 dsh-design-form-institute')
 check(pkg.version === PLUGIN_VERSION, `PLUGIN_VERSION (${PLUGIN_VERSION}) 与 package.json.version (${pkg.version}) 不一致`)
+check(pkg.version.startsWith('2.'), '插件第一位版本号固定为 2，除非用户明确要求调整')
 for (const dep of Object.keys(pkg.peerDependencies ?? {})) {
   check(!/^@deepseek-ai\/dsh(-|$)/.test(dep), `不应声明 ${dep} peer 范围，engines.dsh 已表达 DSH 版本要求`)
 }
@@ -89,7 +90,7 @@ for (const [v, expected] of Object.entries(COMPAT_MATRIX)) {
 }
 const changelog = readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8')
 check(changelog.includes(`## ${pkg.version}\n`), `CHANGELOG.md 缺少当前版本条目: ## ${pkg.version}`)
-check(['小变动', '中变动', '大变动'].every((k) => changelog.includes(k)), 'CHANGELOG.md 缺少版本递增规则说明（小变动/中变动/大变动）')
+check(['小改动', '大改动', '第一位固定不动'].every((k) => changelog.includes(k)), 'CHANGELOG.md 缺少版本递增规则说明（小改动/大改动/第一位固定不动）')
 const versionHeadings = [...changelog.matchAll(/^## (\d+\.\d+\.\d+)\s*$/gm)].map((m) => m[1])
 check(new Set(versionHeadings).size === versionHeadings.length, 'CHANGELOG.md 存在重复的版本条目')
 info.push(`manifest: ${pkg.name}@${pkg.version}, displayName(zh)=${zhLocale.meta?.title}, dshCompatibility=${pkg.engines?.dsh}, files=${pkg.files.length}, changelogVersions=${versionHeadings.length}`)

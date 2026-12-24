@@ -6,7 +6,7 @@
 
 > **纯 ESM JavaScript · 零构建步骤 · 零第三方运行时依赖** — 从 GitHub 直接安装无需 `allowBuilds` 授权。
 
-**插件版本：`4.2.0`** · **DSH 兼容性：`>=0.3.0-rc.1`（0.3.0 及以上全部版本）** · **显示名称：造形研究院（中文界面）/ dsh-Design Form Institute（英文界面）**
+**插件版本：`2.1.2`** · **DSH 兼容性：`>=0.3.0-rc.1`（0.3.0 及以上全部版本）** · **显示名称：造形研究院（中文界面）/ dsh-Design Form Institute（英文界面）**
 
 ---
 
@@ -91,7 +91,7 @@ $DSH_HOME/design-form-institute/settings.json   插件设置（母文件夹路�
 
 | 字段 | 取值 | 说明 |
 |---|---|---|
-| `version` | `4.2.0` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
+| `version` | `2.1.2` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
 | `engines.dsh` | `>=0.3.0-rc.1` | DSH 运行时版本下限；无上限，新版 DSH 自动兼容 |
 | `engines.node` | `>=18` | Node.js 最低版本 |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 不声明 | 避免与 `engines.dsh` 形成双重约束 |
@@ -102,9 +102,9 @@ $DSH_HOME/design-form-institute/settings.json   插件设置（母文件夹路�
 **兼容性承诺（每次迭代遵守）**
 - 新功能按最新 DSH 官方文档设计，只依赖 `0.3.0` 已提供的稳定核心服务（`ctx.tools.register`、`ctx.systemPrompt.section`、`ctx.on('dispose')`、内置 `ask_user_question` 与 `workflow-engine`）；
 - 不 import `@deepseek-ai/dsh*` 内部实现，不设定 `engines.dsh` 上限，因此 DSH 升级不会锁死本插件；
-- 若未来必须使用更高版本才有的能力，须带降级分支，使 `0.3.0-rc.1` 仍可完整运行；只有确实要放弃 `0.3.0` 时才提高下限，并以插件主版本升级 + `CHANGELOG.md` 说明。
+- 若未来必须使用更高版本才有的能力，须带降级分支，使 `0.3.0-rc.1` 仍可完整运行；只有确实要放弃 `0.3.0` 时才提高下限，并以插件第二位版本升级 + `CHANGELOG.md` 说明。
 
-**版本递增规则（每次修改必升版）**：起始 `1.0.0`，小变动改末位（`1.0.0` → `1.0.1`），中变动改小数点后第一位（`1.0.1` → `1.1.0`），大变动改小数点前（`1.1.0` → `2.0.0`）。每次改动都要同步 `package.json` 的 `version`、`src/config.js` 的 `PLUGIN_VERSION`、[CHANGELOG.md](./CHANGELOG.md) 条目，推送 `main` 并打 `v<version>` tag 与 Release；`npm run check` 会校验版本一致性、CHANGELOG 条目与兼容性矩阵。
+**版本递增规则（每次修改必升版）**：小改动**只改第三位**（`2.1.2` → `2.1.3`），大改动**改第二位、第三位归零**（`2.1.2` → `2.2.0`），**第一位固定不动，除非用户明确要求**。每次改动都要同步 `package.json` 的 `version`、`src/config.js` 的 `PLUGIN_VERSION`、[CHANGELOG.md](./CHANGELOG.md) 条目，推送 `main` 并打 `v<version>` tag 与 Release；`npm run check` 会校验版本一致性、第一位不被误改、CHANGELOG 条目与兼容性矩阵。
 
 ---
 

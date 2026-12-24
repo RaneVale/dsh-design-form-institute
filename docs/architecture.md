@@ -12,7 +12,7 @@ DSH 官方文档《打包与安装插件》明确指出：从 GitHub 安装（`d
 - `engines.dsh: ">=0.3.0-rc.1"`：按最新 DSH 规范设计，兼容 0.3.0 及以上全部版本（无上限）；下限含 `0.3.0-rc.1` 是为了兼容 0.3.0 预发布运行时（SemVer 中 `0.3.0-rc.1 < 0.3.0`）。按 `@deepseek-ai/dsh-app-boot` 规则，不满足时整层会被跳过并列入 `skippedBundles`，`npm run check` 与 `tests/compatibility.test.js` 持续校验兼容性矩阵；
 - 显示名称：DSH 0.3.0 的 `@deepseek-ai/dsh-app-boot` `readPluginMeta` 以 `${specifier}/locale/en.json` 为锚点扫描同目录语言文件并读取 `meta.title` / `meta.description`，同时支持顶层 `icon` 字段或 `./icon` 导出。本包导出 `./locale/*.json` 与 `./icon`，`locale/zh.json` 的 `meta.title` 为「造形研究院」（中文界面显示名）、`locale/en.json` 的 `meta.title` 为 `dsh-Design Form Institute`（英文界面显示名），不激活插件代码即可在插件管理 / 设置页显示中文名称；
 - 不声明 `@deepseek-ai/dsh*` peer 范围，避免与 `engines.dsh` 形成双重约束；不 import `@deepseek-ai/dsh*` 内部实现，仅使用 0.3.0 已存在的稳定核心服务，确保新版 DSH 不锁死本插件；
-- `version: 4.2.0` 是插件自身 SemVer，与 DSH 运行时版本无关，在 `src/config.js` 的 `PLUGIN_VERSION` 中同步并由 `npm run check` 校验一致；每次修改都必须按 CHANGELOG 中的 SemVer 递增规则升版（小变动改末位、中变动改minor、大变动改major）。
+- `version: 2.1.2` 是插件自身 SemVer，与 DSH 运行时版本无关，在 `src/config.js` 的 `PLUGIN_VERSION` 中同步并由 `npm run check` 校验一致；每次修改都必须按 CHANGELOG 中的规则升版（小改动只改第三位、大改动改第二位且第三位归零、第一位固定不动除非用户明确要求）。
 
 结果：本人执行 `dsh plugin --profile web add ./dsh-design-form-institute` 可装；别人执行 `dsh plugin --profile web add github:RaneVale/dsh-design-form-institute` 同样可装，无需构建授权。
 
