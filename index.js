@@ -24,6 +24,7 @@ import { createStore } from './src/state.js'
 import { createLibraryService, resolvePluginDataDir } from './src/library.js'
 import { createSettingsStore, pickImageModel } from './src/settings.js'
 import { createProviders } from './src/providers.js'
+import { createImageRouter } from './src/image-router.js'
 import { installSkills } from './src/skills.js'
 import { registerTools } from './src/tools.js'
 import { registerPromptSection } from './src/prompt.js'
@@ -48,6 +49,8 @@ export function apply(ctx, config = {}) {
   const providers = createProviders(cfg, process.env, {
     resolveImage: ({ modelId } = {}) => pickImageModel(cfg, settingsStore.load(), modelId ?? ''),
   })
+  // 生图来源路由：内置 API 与已安装插件的生图工具统一调度（点击设置里可切换与排序）
+  const imageRouter = createImageRouter({ ctx, config: cfg, settingsStore, providers })
   const disposers = []
 
   // 1. 注入技能（内存注册 + 文件系统非覆盖安装）
@@ -55,7 +58,7 @@ export function apply(ctx, config = {}) {
   disposers.push(...skillHandle.disposers)
 
   // 2. 注册确定性工具与 provider 适配器
-  disposers.push(...registerTools(ctx, cfg, store, { library, settingsStore, providers }))
+  disposers.push(...registerTools(ctx, cfg, store, { library, settingsStore, providers, imageRouter }))
 
   // 3. 注册根 agent 系统提示词段落
   disposers.push(...registerPromptSection(ctx, cfg))
@@ -69,6 +72,7 @@ export function apply(ctx, config = {}) {
         library,
         settingsStore,
         providers,
+        imageRouter,
         version: PLUGIN_VERSION,
       })
       disposers.push(...apiDisposers)

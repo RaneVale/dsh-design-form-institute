@@ -377,7 +377,7 @@ export function registerTools(ctx, config, store, deps = {}) {
   // 可替换 provider 工具
   register({
     name: 'pd_image_generate',
-    description: 'S5 效果图生成（可替换 provider，按工作台设置的模型优先级选模型）；图片落在当前工作区项目目录 05_效果图/ 内；若母文件夹可用，会复制一份到素材库备份（工作区与素材库是两个独立文件夹，个别文件会重复）；预算硬上限保护，未配置时诚实返回 PROVIDER_NOT_CONFIGURED。',
+    description: 'S5 效果图生成（支持选择生图来源：造形研究院自带 API 或已安装插件的生图工具，按工作台设置的来源优先级调度）；图片落在当前工作区项目目录 05_效果图/ 内；若母文件夹可用，会复制一份到素材库备份（工作区与素材库是两个独立文件夹，个别文件会重复）；预算硬上限保护，未配置时诚实返回 SOURCE_NOT_CONFIGURED。',
     parameters: {
       type: 'object',
       properties: {
@@ -391,7 +391,8 @@ export function registerTools(ctx, config, store, deps = {}) {
         aspect: { type: 'string', description: '画面比例：1:1 / 4:3 / 3:4 / 16:9 / 9:16' },
         resolution: { type: 'string', description: '分辨率档位：1K / 2K' },
         negativePrompt: { type: 'string', description: '负向提示词（不想出现的元素）' },
-        modelId: { type: 'string', description: '指定生图模型（工作台设置里的模型 id）；留空则按默认喜好与优先级' },
+        modelId: { type: 'string', description: '指定生图模型（工作台设置里的内置模型 id）；使用插件来源时由插件自身决定' },
+        sourceId: { type: 'string', description: '指定生图来源（工作台设置 → 生图来源里的来源 id）；留空则按默认来源与优先级' },
       },
       required: ['project', 'prompt', 'outputPath'],
     },
@@ -411,7 +412,11 @@ export function registerTools(ctx, config, store, deps = {}) {
       const negativePrompt = typeof args.negativePrompt === 'string' ? args.negativePrompt : (prefs.negativePrompt ?? '')
       const aspect = args.aspect ?? prefs.aspect
       const resolution = args.resolution ?? prefs.resolution
-      const result = await providers.imageGenerate({
+      const router = deps.imageRouter
+      const generate = router && typeof router.generate === 'function'
+        ? (req) => router.generate(req)
+        : (req) => providers.imageGenerate(req)
+      const result = await generate({
         ...args,
         outputPath: absOut,
         negativePrompt,

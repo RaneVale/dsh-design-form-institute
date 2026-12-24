@@ -4,7 +4,7 @@
 
 - 已安装 DSH CLI（`dsh`）与 Node.js ≥ 18；
 - 已有一个可启动的 profile（默认 `web`、`headless`，或自建 `demo`）；
-- **DSH 版本：`>=0.3.0-rc.1`（即 0.3.0 及以上，含 0.3.0-rc.1 预发布版，无上限）**。插件 `version: 2.1.2` 是插件自身版本；`engines.dsh` 只声明兼容下限，按最新版 DSH 规范设计且向下兼容 0.3.0-rc.1。安装后在插件管理 / 设置页显示中文名 **「造形研究院」**（由 `locale/zh.json` 的 `meta.title` 提供；英文界面显示 `dsh-Design Form Institute`）。
+- **DSH 版本：`>=0.3.0-rc.1`（即 0.3.0 及以上，含 0.3.0-rc.1 预发布版，无上限）**。插件 `version: 2.2.0` 是插件自身版本；`engines.dsh` 只声明兼容下限，按最新版 DSH 规范设计且向下兼容 0.3.0-rc.1。安装后在插件管理 / 设置页显示中文名 **「造形研究院」**（由 `locale/zh.json` 的 `meta.title` 提供；英文界面显示 `dsh-Design Form Institute`）。
 
 查看现有 profile 与配置层：
 
@@ -59,8 +59,8 @@ dsh --profile web
 ## 方式三：tarball 离线安装
 
 ```sh
-npm pack                                         # 生成 dsh-design-form-institute-2.1.2.tgz
-dsh plugin --profile web add ./dsh-design-form-institute-2.1.2.tgz
+npm pack                                         # 生成 dsh-design-form-institute-2.2.0.tgz
+dsh plugin --profile web add ./dsh-design-form-institute-2.2.0.tgz
 ```
 
 ## 方式四：DSH Desktop 的 `desktop` profile
@@ -114,7 +114,7 @@ dsh plugin --profile web remove dsh-design-form-institute
 |---|---|
 | `--dump-config` 看不到本插件层 | 确认 `package.json` 的 `dsh.bundle.patch` 存在；重新执行 `dsh plugin add`；检查 profile 名称是否一致 |
 | 技能列表里没有 11 个技能 | 检查 `$DSH_HOME/skills/` 下是否有 `<name>/SKILL.md`；确认当前 profile 使用 standard preset（含 `skill-filesystem` 与 `tool-skill`）；查看日志中 `skill file ... ignored` |
-| `pd_image_generate` 返回 `PROVIDER_NOT_CONFIGURED` | 按上文配置 provider 与 `apiKeyEnv` 环境变量；未配置时插件不会伪造图片 |
+| `pd_image_generate` 返回 `SOURCE_NOT_CONFIGURED` / `PROVIDER_NOT_CONFIGURED` | 到「设置 → 生图来源与优先级」添加一个已安装插件的生图工具，或按上文配置自带 provider 与 `apiKeyEnv` 环境变量；未配置时插件不会伪造图片 |
 | `pd_vlm_analyze` 返回 `PROVIDER_NOT_CONFIGURED` | 评审官必须能看图（§10.4），请配置支持图像输入的 VLM provider |
 | `ask_user_question` 不可用 | 该工具由 DSH 核心 `dsh-tool-ask-user` 提供；检查 preset 是否挂载；且只有根 agent 可调用，子代理调用会被 DSH 拒绝 |
 | `workflow` 工具不可用 | 检查 `dsh --profile <name> --dump-config` 是否有 `workflow-engine` 与 `tool-workflow`；参照 `presets/product-design.cordis.yml` 补齐 |
@@ -122,7 +122,9 @@ dsh plugin --profile web remove dsh-design-form-institute
 | 设置 → Agent 预设里没有「造形研究院」预设 | 确认 `cordis.patch.yml` 的第二行 `preset-design-form-institute` 已加载（`dsh --profile <name> --dump-config` 应看到 `# == preset-design-form-institute`）；刷新设置页；新建会话才能选用新预设 |
 | 左侧栏没有「造形研究院」工作台入口 | 确认 DSH 为 0.3.0 及以上、`package.json` 里有 `dsh.client.platform: "web"` 与 `exports["./client"]`，且 `client/` 已随包安装；刷新页面或重启 DSH；插件管理里确认插件已启用 |
 | 工作台页提示「无法连接工作台服务」或接口 404 | 工作台 API 挂在 DSH `webServer` 的 `/dsh-design-form-institute/api/*`；headless / 无 webServer 的 profile 不提供界面接口，请改用 `dsh web` 或桌面端；反向代理若改写了路径前缀，请改为同源直连。4.0.0 曾因 `/settings` 重复注册路由导致 `/assets` 等接口 404，升级到 4.1.0 及以上即可修复 |
-| 图片工作台生成报 `PROVIDER_NOT_CONFIGURED` | 到「设置」页新增生图模型（名称 / 类型 / endpoint / apiKeyEnv / 模型名）并保存；或配置 `providers.imageGenerate` 兜底 |
+| 图片工作台生成报 `PROVIDER_NOT_CONFIGURED` / `SOURCE_NOT_CONFIGURED` | 到「设置 → 生图来源与优先级」选择已安装插件的生图工具，或新增自带生图模型（名称 / 类型 / endpoint / apiKeyEnv / 模型名）并保存；或配置 `providers.imageGenerate` 兜底 |
+| 想用已安装插件（如插件 A）生图 | 到「设置 → 生图来源与优先级」点击「重新扫描」，在已扫描到的插件生图工具中点击「+ 工具名」添加并保存；未自动识别时可手动填写该插件注册的工具名。之后在「图片工作台 → 生图来源」或对话 `pd_image_generate` 的 `sourceId` 中即可选择；插件密钥由插件自身管理 |
+| 调用插件生图报 `PLUGIN_TOOL_NOT_FOUND` / `PLUGIN_TOOL_INCOMPATIBLE` / `PLUGIN_NO_IMAGE` | 分别是工具名不存在（确认插件已安装启用）、目标工具缺少必需参数（换一个来源或检查参数）、工具返回结果中没有可识别的图片（路径 / data URL / base64 / 链接）；可开启「某个来源失败时自动尝试下一个」 |
 | 生成报 `PROVIDER_KEY_MISSING` | 设置里写的 `apiKeyEnv` 环境变量未在 DSH 运行环境中设置；设置后重启 DSH |
 | 生成成功但素材库看不到 | 点素材库页签右上角「刷新」；确认母文件夹有写入权限；素材索引在 `<母文件夹>/library/index.json` |
 | 母文件夹在哪 / 想换位置 | 没有默认路径：在「造形研究院 → 设置 → 母文件夹（手动设置）」填写绝对路径并保存，只设一次长期生效；换位置直接改路径再保存即可（旧文件不会自动搬迁）。设置存在 `$DSH_HOME/design-form-institute/settings.json` |

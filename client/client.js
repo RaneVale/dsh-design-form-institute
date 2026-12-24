@@ -219,11 +219,13 @@ window.__ModuleLoader__.load({
       const status = props.status
       const prefs = (status && status.preferences) || {}
       const models = (status && status.models) || []
+      const sources = ((status && status.sources) || []).filter((s) => s.enabled !== false)
 
       const [prompt, setPrompt] = useState('')
       const [negativePrompt, setNegativePrompt] = useState(prefs.negativePrompt || '')
       const [title, setTitle] = useState('')
       const [project, setProject] = useState('')
+      const [sourceId, setSourceId] = useState('')
       const [modelId, setModelId] = useState(prefs.defaultModelId || '')
       const [aspect, setAspect] = useState(prefs.aspect || '1:1')
       const [resolution, setResolution] = useState(prefs.resolution || '1K')
@@ -250,6 +252,14 @@ window.__ModuleLoader__.load({
       }, [])
 
       useEffect(() => {
+        if (!sources.length) { setSourceId(''); return }
+        if (!sourceId || !sources.some((s) => s.id === sourceId)) {
+          const def = sources.find((s) => s.id === prefs.defaultSourceId)
+          setSourceId((def || sources[0]).id)
+        }
+      }, [sources.length])
+
+      useEffect(() => {
         if (!models.length) { setModelId(''); return }
         if (!modelId || !models.some((m) => m.id === modelId)) {
           const def = models.find((m) => m.id === prefs.defaultModelId)
@@ -257,11 +267,14 @@ window.__ModuleLoader__.load({
         }
       }, [models.length])
 
+      const selectedSource = sources.find((s) => s.id === sourceId) || null
+      const pluginSource = Boolean(selectedSource && selectedSource.type === 'plugin')
+
       const generate = () => {
         if (busy) return
         if (!prompt.trim()) { setError('请先填写提示词'); return }
         if (!status || !status.libraryReady) { setError(status && status.libraryMessage ? status.libraryMessage : '尚未设置母文件夹，请先到「设置」手动填写路径'); return }
-        if (!status || !status.configured) { setError('尚未配置可用的生图模型，请先到「设置」添加模型 API'); return }
+        if (!status || !status.configured) { setError('尚未配置可用的生图来源，请先到「设置」添加生图模型 API 或已安装插件的生图工具'); return }
         setBusy(true); setError(''); setInfo('')
         request('/generate', {
           method: 'POST',
@@ -270,6 +283,7 @@ window.__ModuleLoader__.load({
             negativePrompt,
             title: title.trim(),
             project: project || '',
+            sourceId,
             modelId,
             aspect,
             resolution,
@@ -297,7 +311,7 @@ window.__ModuleLoader__.load({
             : null,
           notConfigured
             ? h('div', { className: 'dfi-notice warn' },
-                '还没有可用的生图模型，配置后才能出图。',
+                '还没有可用的生图来源，配置自带模型 API 或添加已安装插件的生图工具后才能出图。',
                 h('button', { className: 'dfi-btn', onClick: () => props.goTab('settings') }, '去设置'))
             : null,
           h('div', { className: 'dfi-field' },
@@ -318,8 +332,16 @@ window.__ModuleLoader__.load({
               h('option', { value: '' }, '独立工作台（存入 workbench）'),
               projects.map((p) => h('option', { key: p.folder, value: p.name }, '项目：' + p.name + '（' + p.folder + '）')))),
           h('div', { className: 'dfi-field' },
-            h('label', { className: 'dfi-label' }, h('span', null, '生图模型'), h('span', { className: 'dfi-hint' }, '按设置里的优先级排序')),
-            h('select', { className: 'dfi-select', value: modelId, onChange: (e) => setModelId(e.target.value), disabled: !models.length },
+            h('label', { className: 'dfi-label' }, h('span', null, '生图来源'), h('span', { className: 'dfi-hint' }, '自带 API 或已安装插件的生图工具')),
+            h('select', { className: 'dfi-select', value: sourceId, onChange: (e) => setSourceId(e.target.value), disabled: !sources.length },
+              sources.length
+                ? sources.map((s) => h('option', { key: s.id, value: s.id },
+                    (s.type === 'plugin' ? '插件 · ' : '自带 API · ') + s.label + (s.tool ? '（' + s.tool + '）' : '') + ' · 优先级 ' + s.priority))
+                : h('option', { value: '' }, '未配置来源'))),
+          h('div', { className: 'dfi-field' },
+            h('label', { className: 'dfi-label' }, h('span', null, '生图模型'),
+              h('span', { className: 'dfi-hint' }, pluginSource ? '由所选插件自行决定' : '按设置里的优先级排序')),
+            h('select', { className: 'dfi-select', value: modelId, onChange: (e) => setModelId(e.target.value), disabled: !models.length || pluginSource },
               models.length
                 ? models.map((m) => h('option', { key: m.id, value: m.id }, m.label + (m.model ? '（' + m.model + '）' : '') + ' · 优先级 ' + m.priority))
                 : h('option', { value: '' }, '未配置模型'))),
@@ -408,6 +430,10 @@ window.__ModuleLoader__.load({
       const [libraryDir, setLibraryDir] = useState('')
       const [workspaceDir, setWorkspaceDir] = useState('')
       const [libInfo, setLibInfo] = useState({ ready: false, status: '', message: '', dir: '' })
+      const [imageSources, setImageSources] = useState([])
+      const [discovered, setDiscovered] = useState([])
+      const [manualTool, setManualTool] = useState('')
+      const [fallback, setFallback] = useState(true)
       const [error, setError] = useState('')
       const [saved, setSaved] = useState('')
       const [saving, setSaving] = useState(false)
@@ -418,8 +444,15 @@ window.__ModuleLoader__.load({
           setLibraryDir((r && r.settings && r.settings.libraryDir) || r.libraryDir || '')
           setLibInfo({ ready: Boolean(r.libraryReady), status: r.libraryStatus || '', message: r.libraryMessage || '', dir: r.libraryDir || '' })
           setWorkspaceDir(r.workspaceProjectsRoot || '')
+          setImageSources(r.imageSources || (r.settings && r.settings.imageSources) || [])
+          setDiscovered(r.discoveredTools || [])
+          setFallback(r.settings ? r.settings.fallback !== false : true)
         }).catch((e) => setError(e.message))
       }, [props.rev])
+
+      const rescan = () => {
+        request('/sources').then((r) => setDiscovered((r && r.discovered) || [])).catch((e) => setError(e.message))
+      }
 
       if (!settings) {
         return h('div', { className: 'dfi-panel' },
@@ -454,6 +487,43 @@ window.__ModuleLoader__.load({
         setSettings(Object.assign({}, settings, { imageModels: next }))
       }
 
+      const setSource = (index, patch) => {
+        setSaved('')
+        setImageSources((list) => list.map((s, i) => i === index ? Object.assign({}, s, patch) : s))
+      }
+      const addSource = (spec) => {
+        setSaved('')
+        setImageSources((list) => list.concat([Object.assign({
+          enabled: true, type: 'builtin', label: '造形研究院自带 API', tool: '', plugin: '', modelId: '', timeoutMs: 180000,
+        }, spec)]))
+      }
+      const removeSource = (index) => {
+        setSaved('')
+        setImageSources((list) => list.filter((_, i) => i !== index))
+      }
+      const moveSource = (index, delta) => {
+        const target = index + delta
+        if (target < 0 || target >= imageSources.length) return
+        setSaved('')
+        setImageSources((list) => {
+          const next = list.slice()
+          const tmp = next[index]; next[index] = next[target]; next[target] = tmp
+          return next
+        })
+      }
+      const addDiscovered = (tool) => {
+        if (imageSources.some((s) => s.type === 'plugin' && s.tool === tool.name)) return
+        addSource({ type: 'plugin', tool: tool.name, label: tool.label || tool.name, plugin: tool.plugin || '' })
+      }
+      const addManualTool = () => {
+        const name = manualTool.trim()
+        if (!name) return
+        if (!imageSources.some((s) => s.type === 'plugin' && s.tool === name)) {
+          addSource({ type: 'plugin', tool: name, label: name })
+        }
+        setManualTool('')
+      }
+
       const save = () => {
         setSaving(true); setError(''); setSaved('')
         const payload = {
@@ -461,21 +531,28 @@ window.__ModuleLoader__.load({
           preferences: {
             aspect: prefs.aspect, resolution: prefs.resolution, count: Number(prefs.count) || 1,
             negativePrompt: prefs.negativePrompt || '', defaultModelId: prefs.defaultModelId || '',
+            defaultSourceId: prefs.defaultSourceId || '',
           },
           imageModels: models.map((m, i) => Object.assign({}, m, { priority: i + 1, timeoutMs: Number(m.timeoutMs) || 120000 })),
+          imageSources: imageSources.map((s, i) => Object.assign({}, s, { priority: i + 1, timeoutMs: Number(s.timeoutMs) || 180000 })),
+          fallback,
         }
         request('/settings', { method: 'POST', body: JSON.stringify(payload) }).then((r) => {
           setSettings(r.settings)
+          setImageSources(r.imageSources || (r.settings && r.settings.imageSources) || [])
           setLibraryDir((r.settings && r.settings.libraryDir) || r.libraryDir || '')
           setLibInfo({ ready: Boolean(r.libraryReady), status: r.libraryStatus || '', message: r.libraryMessage || '', dir: r.libraryDir || '' })
           setSaved(r.libraryReady
-            ? '设置已保存，母文件夹已生效，工作台与对话中的生图工具立即按新设置工作。'
+            ? '设置已保存，母文件夹与生图来源已生效，工作台与对话中的生图工具立即按新设置工作。'
             : '设置已保存，但母文件夹还不可用：' + (r.libraryMessage || '请检查路径'))
           props.refreshStatus && props.refreshStatus()
         }).catch((e) => setError(e.message + (e.code ? '（' + e.code + '）' : ''))).finally(() => setSaving(false))
       }
 
       const modelOptions = models.map((m, i) => h('option', { key: (m.id || 'new') + '-' + i, value: m.id || '' }, (m.label || m.model || '未命名模型') + (m.enabled === false ? '（已停用）' : '')))
+      const sourceOptions = imageSources.filter((s) => s.id).map((s, i) =>
+        h('option', { key: s.id + '-' + i, value: s.id },
+          (s.type === 'plugin' ? '插件 · ' : '自带 API · ') + (s.label || s.tool) + (s.enabled === false ? '（已停用）' : '')))
 
       return h('div', null,
         error ? h('div', { className: 'dfi-notice err' }, error) : null,
@@ -519,13 +596,68 @@ window.__ModuleLoader__.load({
               h('select', { className: 'dfi-select', value: String(prefs.count || 1), onChange: (e) => setPref('count', Number(e.target.value)) },
                 [1, 2, 3, 4].map((n) => h('option', { key: n, value: String(n) }, n + ' 张'))))),
           h('div', { className: 'dfi-field' },
-            h('label', { className: 'dfi-label' }, '默认生图模型'),
+            h('label', { className: 'dfi-label' }, '默认生图来源'),
+            h('select', { className: 'dfi-select', value: prefs.defaultSourceId || '', onChange: (e) => setPref('defaultSourceId', e.target.value) },
+              h('option', { value: '' }, '自动：按来源优先级最高'),
+              sourceOptions)),
+          h('div', { className: 'dfi-field' },
+            h('label', { className: 'dfi-label' }, '默认生图模型（自带 API 来源使用）'),
             h('select', { className: 'dfi-select', value: prefs.defaultModelId || '', onChange: (e) => setPref('defaultModelId', e.target.value) },
               h('option', { value: '' }, '自动：按优先级最高'),
               modelOptions)),
           h('div', { className: 'dfi-field' },
             h('label', { className: 'dfi-label' }, '默认负向提示词'),
             h('input', { className: 'dfi-input', value: prefs.negativePrompt || '', placeholder: '例如：高反光镜面、杂乱背景、文字水印', onChange: (e) => setPref('negativePrompt', e.target.value) }))),
+
+        h('div', { className: 'dfi-panel', style: { marginBottom: '14px' } },
+          h('h3', null, '生图来源与优先级（自带 API / 已安装插件）'),
+          h('div', { className: 'dfi-hint', style: { marginBottom: '10px' } },
+            '可选择用「造形研究院自带 API」或已安装插件注册的生图工具出图；列表顺序即优先级，对话与工作台共用同一套来源。插件密钥由插件自身管理，这里只保存工具名。'),
+          h('div', { className: 'dfi-chips', style: { marginBottom: '8px' } },
+            h('span', { className: 'dfi-label' }, '已扫描到 ' + discovered.length + ' 个插件生图工具'),
+            h('span', { className: 'dfi-spacer' }),
+            h('button', { className: 'dfi-btn', onClick: rescan }, '重新扫描')),
+          discovered.length
+            ? h('div', { className: 'dfi-chips', style: { marginBottom: '10px' } },
+                discovered.map((t) => h('button', {
+                  key: t.name, className: 'dfi-chip', title: t.description || t.name,
+                  onClick: () => addDiscovered(t),
+                }, '+ ' + (t.label || t.name))))
+            : h('div', { className: 'dfi-hint', style: { marginBottom: '10px' } },
+                '未自动识别到插件生图工具，可在下方手动填写工具名后添加。'),
+          h('div', { className: 'dfi-row', style: { marginBottom: '10px', alignItems: 'end' } },
+            h('div', { className: 'dfi-field', style: { marginBottom: 0 } },
+              h('label', { className: 'dfi-label' }, '手动添加插件工具名'),
+              h('input', { className: 'dfi-input', value: manualTool, placeholder: '例如：plugin_image_generate', onChange: (e) => setManualTool(e.target.value) })),
+            h('button', { className: 'dfi-btn', onClick: addManualTool, disabled: !manualTool.trim() }, '添加为来源')),
+          imageSources.length === 0 ? h('div', { className: 'dfi-empty', style: { padding: '22px' } }, '还没有生图来源，点击下方「新增自带 API」或从上方选择插件工具。') : null,
+          imageSources.map((s, i) => h('div', { className: 'dfi-model', key: (s.id || 'src') + '-' + i },
+            h('div', { className: 'dfi-model-head' },
+              h('span', { className: 'dfi-model-idx' }, '优先级 ' + (i + 1)),
+              h('span', { className: 'dfi-hint' }, s.type === 'plugin' ? '插件工具' : '自带 API'),
+              h('label', { className: 'dfi-hint', style: { display: 'inline-flex', alignItems: 'center', gap: '5px' } },
+                h('input', { type: 'checkbox', checked: s.enabled !== false, onChange: (e) => setSource(i, { enabled: e.target.checked }) }), '启用'),
+              h('div', { className: 'dfi-model-actions' },
+                h('button', { className: 'dfi-btn', disabled: i === 0, onClick: () => moveSource(i, -1), title: '提高优先级' }, '上移'),
+                h('button', { className: 'dfi-btn', disabled: i === imageSources.length - 1, onClick: () => moveSource(i, 1), title: '降低优先级' }, '下移'),
+                h('button', { className: 'dfi-btn danger', onClick: () => removeSource(i) }, '删除'))),
+            h('div', { className: 'dfi-row' },
+              h('div', { className: 'dfi-field' },
+                h('label', { className: 'dfi-label' }, '显示名称'),
+                h('input', { className: 'dfi-input', value: s.label || '', onChange: (e) => setSource(i, { label: e.target.value }) })),
+              s.type === 'plugin'
+                ? h('div', { className: 'dfi-field' },
+                    h('label', { className: 'dfi-label' }, '插件工具名'),
+                    h('input', { className: 'dfi-input', value: s.tool || '', onChange: (e) => setSource(i, { tool: e.target.value }) }))
+                : h('div', { className: 'dfi-field' },
+                    h('label', { className: 'dfi-label' }, '指定内置模型 id（留空按模型优先级）'),
+                    h('input', { className: 'dfi-input', value: s.modelId || '', onChange: (e) => setSource(i, { modelId: e.target.value }) }))))),
+          h('div', { style: { display: 'flex', gap: '10px', marginTop: '6px', alignItems: 'center', flexWrap: 'wrap' } },
+            h('button', { className: 'dfi-btn', onClick: () => addSource({ type: 'builtin' }) }, '新增自带 API'),
+            h('label', { className: 'dfi-hint', style: { display: 'inline-flex', alignItems: 'center', gap: '5px' } },
+              h('input', { type: 'checkbox', checked: fallback, onChange: (e) => setFallback(e.target.checked) }), '某个来源失败时自动尝试下一个'),
+            h('span', { className: 'dfi-spacer' }),
+            h('button', { className: 'dfi-btn primary', onClick: save, disabled: saving }, saving ? '保存中…' : '保存设置'))),
 
         h('div', { className: 'dfi-panel' },
           h('h3', null, '生图模型 API 与优先级'),

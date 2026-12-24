@@ -30,6 +30,7 @@ export const DEFAULT_PREFERENCES = Object.freeze({
   count: 1,
   negativePrompt: '',
   defaultModelId: '',
+  defaultSourceId: '',
 })
 
 const PROVIDER_TYPES = new Set(['openai', 'custom'])
@@ -48,6 +49,7 @@ export function normalizePreferences(input = {}) {
     count: raw.count ?? DEFAULT_PREFERENCES.count,
     negativePrompt: typeof raw.negativePrompt === 'string' ? raw.negativePrompt.slice(0, 1000) : '',
     defaultModelId: typeof raw.defaultModelId === 'string' ? raw.defaultModelId.trim() : '',
+    defaultSourceId: typeof raw.defaultSourceId === 'string' ? raw.defaultSourceId.trim().slice(0, 80) : '',
   }
   assertInt('count', prefs.count, 1)
   if (prefs.count > 4) throw new Error('设置项 count 必须在 1–4 之间')
@@ -92,6 +94,61 @@ export function normalizeLibraryDir(input) {
   return resolve(trimmed)
 }
 
+const SOURCE_TIMEOUT_DEFAULT = 180000
+
+/** 规范化一个生图来源；列表顺序即优先级。builtin = 自带 API，plugin = 已安装插件工具。 */
+export function normalizeSource(input = {}, seen = new Set()) {
+  const raw = input && typeof input === 'object' ? input : {}
+  const type = raw.type === 'plugin' ? 'plugin' : 'builtin'
+  let id = typeof raw.id === 'string' ? raw.id.trim().replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 48) : ''
+  if (!id || seen.has(id)) id = `${type === 'plugin' ? 'p' : 'b'}_${randomUUID().slice(0, 8)}`
+  seen.add(id)
+  const tool = typeof raw.tool === 'string' ? raw.tool.trim().slice(0, 120) : ''
+  if (type === 'plugin' && !tool) throw new Error('插件生图来源必须填写工具名（tool）')
+  const timeoutMs = raw.timeoutMs ?? SOURCE_TIMEOUT_DEFAULT
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1000) throw new Error('生图来源 timeoutMs 必须是 >= 1000 的整数')
+  return {
+    id,
+    type,
+    label: typeof raw.label === 'string' && raw.label.trim() ? raw.label.trim().slice(0, 60)
+      : (type === 'plugin' ? (tool || '插件生图') : '造形研究院自带 API'),
+    enabled: raw.enabled !== false,
+    tool,
+    plugin: typeof raw.plugin === 'string' ? raw.plugin.trim().slice(0, 80) : '',
+    modelId: typeof raw.modelId === 'string' ? raw.modelId.trim().slice(0, 80) : '',
+    timeoutMs,
+  }
+}
+
+/** 读取设置中的生图来源；旧设置（无 imageSources）自动补一个内置来源，平滑升级。 */
+export function listImageSources(settingsData) {
+  const seen = new Set()
+  const sources = []
+  for (const raw of Array.isArray(settingsData?.imageSources) ? settingsData.imageSources : []) {
+    try { sources.push(normalizeSource(raw, seen)) } catch { /* 忽略损坏条目 */ }
+  }
+  if (!sources.length) {
+    sources.push(normalizeSource({ id: 'builtin', type: 'builtin', label: '造形研究院自带 API' }, seen))
+  }
+  return sources
+}
+
+export function enabledImageSources(settingsData) {
+  return listImageSources(settingsData).filter((s) => s.enabled)
+}
+
+/** 按指定来源 → 默认来源 → 列表首个启用来源 选出本次首选来源。 */
+export function pickImageSource(settingsData, sourceId = '') {
+  const enabled = enabledImageSources(settingsData)
+  if (sourceId) return enabled.find((s) => s.id === sourceId) ?? null
+  const def = settingsData?.preferences?.defaultSourceId
+  if (def) {
+    const hit = enabled.find((s) => s.id === def)
+    if (hit) return hit
+  }
+  return enabled[0] ?? null
+}
+
 export function createSettingsStore({ dataDir, now = () => new Date() } = {}) {
   if (!dataDir) throw new Error('createSettingsStore: 缺少 dataDir（插件数据目录）')
   const dir = resolve(dataDir)
@@ -117,16 +174,23 @@ export function createSettingsStore({ dataDir, now = () => new Date() } = {}) {
     for (const m of Array.isArray(raw.imageModels) ? raw.imageModels : []) {
       try { models.push(normalizeModel(m, seen)) } catch { /* 忽略损坏条目 */ }
     }
-    return { version: 1, libraryDir, preferences, imageModels: models, updatedAt: raw.updatedAt ?? null }
+    const sources = listImageSources(raw)
+    return {
+      version: 1, libraryDir, preferences, imageModels: models, imageSources: sources,
+      fallback: raw.fallback !== false, updatedAt: raw.updatedAt ?? null,
+    }
   }
 
   function save(next) {
     const seen = new Set()
+    const srcSeen = new Set()
     const data = {
       version: 1,
       libraryDir: normalizeLibraryDir(next.libraryDir),
       preferences: normalizePreferences(next.preferences),
       imageModels: (Array.isArray(next.imageModels) ? next.imageModels : []).map((m) => normalizeModel(m, seen)),
+      imageSources: (Array.isArray(next.imageSources) ? next.imageSources : []).map((s) => normalizeSource(s, srcSeen)),
+      fallback: next.fallback !== false,
       updatedAt: now().toISOString(),
     }
     mkdirSync(dir, { recursive: true })
@@ -142,6 +206,8 @@ export function createSettingsStore({ dataDir, now = () => new Date() } = {}) {
       libraryDir: patch.libraryDir !== undefined ? patch.libraryDir : current.libraryDir,
       preferences: patch.preferences ? { ...current.preferences, ...patch.preferences } : current.preferences,
       imageModels: Array.isArray(patch.imageModels) ? patch.imageModels : current.imageModels,
+      imageSources: Array.isArray(patch.imageSources) ? patch.imageSources : current.imageSources,
+      fallback: patch.fallback !== undefined ? patch.fallback : current.fallback,
     }
     return save(next)
   }

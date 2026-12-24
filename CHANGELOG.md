@@ -26,7 +26,7 @@
 
 | 字段 | 作用 | 本插件取值 |
 |---|---|---|
-| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `2.1.2` |
+| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `2.2.0` |
 | `engines.dsh` | 声明支持的 DSH 运行时 SemVer 范围；不满足时安装/启动拒绝或跳过整层 | `>=0.3.0-rc.1`（0.3.0 及以上，无上限） |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 未声明 `engines.dsh` 时才由 DSH 逐项校验；此处不重复约束 | **不声明** |
 | `engines.node` | Node.js 最低版本 | `>=18` |
@@ -34,6 +34,18 @@
 **版本策略：按最新版 DSH 规范设计，运行时兼容 `0.3.0-rc.1` 及以上全部版本（不设上限）。** 下限写 `>=0.3.0-rc.1` 而不是 `>=0.3.0`，是因为 SemVer 中 `0.3.0-rc.1 < 0.3.0`，写 `>=0.3.0` 会把 0.3.0 的预发布版排除在外。`npm run check` 与 `tests/compatibility.test.js` 会以兼容性矩阵持续校验该下限与无上限策略。
 
 本版本起放弃 `0.2.2` 支持，按 DSH `0.3.0` 的展示元数据规范（`locale/en.json` 锚点 + `locale/zh.json` 中文名 + `icon.svg`）提供中文显示名；不 import `@deepseek-ai/dsh*` 内部实现，不设 `engines.dsh` 上限，因此 DSH 升级不会锁死本插件。
+
+---
+
+## 2.2.0
+
+- **重写生图调度，支持选择已安装插件生图**：新增「生图来源」抽象（内置 API / 已安装插件工具），工作台与对话 `pd_image_generate` 共用同一套来源与优先级；可以按设置为「造形研究院自带 API」或某个已安装插件注册的生图工具，也可两者共存并设置优先级与失败自动回退；
+- **自动扫描已安装插件的生图工具**：`src/image-router.js` 通过 DSH `ctx.tools.visible()` / `registered()` 发现其它插件注册的工具，按工具名与描述识别生图候选并排除本插件与非生图工具；设置页提供「重新扫描」与「手动填写插件工具名」入口；
+- **通用工具适配**：按目标工具 JSON Schema 智能映射 prompt / negativePrompt / size / aspect / count / outputPath / seed / model，检查必填字段；从工具返回中提取本地图片路径、data URL、base64、图片链接与 Markdown 图片（含 MCP `content` 文本），统一落盘并归一化为内置 provider 的返回结构；不再保存任何插件的 API Key 明文；
+- **工作台界面**：「图片工作台」新增「生图来源」下拉（选择插件来源时模型下拉注明由插件决定）；「设置」新增「生图来源与优先级」面板（扫描结果一键添加、启用/停用、上移/下移、删除、默认来源、失败自动尝试下一个来源），保留原「生图模型 API 与优先级」用于内置来源；
+- **HTTP API**：新增 `GET /sources`（扫描已安装插件生图工具），`/status`、`/settings` 增加 `sources` / `discoveredTools` / `fallback`，`POST /settings` 保存 `imageSources` 与 `preferences.defaultSourceId`，`POST /generate` 支持 `sourceId`；
+- **测试**：新增 `tests/image-router.test.js`（工具发现、参数映射、图片提取、来源优先级与回退、设置持久化）与工作台插件生图集成测试（60/60 通过）；
+- 本次属大改动（生图链路重写 + 新设置与 API）：`2.1.2` → `2.2.0`（第二位 +1，第三位归零，第一位不动）。
 
 ---
 

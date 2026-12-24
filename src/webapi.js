@@ -2,12 +2,13 @@
  * 工作台 HTTP API（挂在 DSH webServer 上，供客户端工作台界面调用）。
  *
  * 前缀：/dsh-design-form-institute/api
- *   GET  /status    母文件夹状态、模型列表、默认喜好、统计
- *   GET  /settings  设置详情（母文件夹 + 默认喜好 + 生图模型列表）
- *   POST /settings  保存设置（含手动设置母文件夹）
+ *   GET  /status    母文件夹状态、生图来源、模型列表、默认喜好、统计
+ *   GET  /settings  设置详情（母文件夹 + 默认喜好 + 生图来源 + 生图模型列表）
+ *   POST /settings  保存设置（含手动设置母文件夹与生图来源优先级）
+ *   GET  /sources   扫描已安装插件中可用的生图工具
  *   GET  /assets    素材库（素材索引）
  *   GET  /projects  项目列表
- *   POST /generate  图片工作台生成
+ *   POST /generate  图片工作台生成（可选 sourceId 指定生图来源）
  *   GET  /file      读取素材文件（仅限母文件夹内图片）
  *
  * 注意：DSH webServer 的路由表以 path 为键（同一 path 只能注册一次，重复注册会抛错），
@@ -17,6 +18,7 @@ import { accessSync, constants, createReadStream, existsSync, mkdirSync, statSyn
 import { basename, extname, join } from 'node:path'
 import {
   ASPECTS, RESOLUTIONS, sizeFor, listImageModels, enabledModelsSorted, pickImageModel, normalizeLibraryDir,
+  listImageSources, enabledImageSources, pickImageSource,
 } from './settings.js'
 import { IMAGE_EXTS, formatStamp } from './library.js'
 
@@ -100,9 +102,21 @@ function prepareLibraryDir(dir) {
   accessSync(dir, constants.W_OK)
 }
 
-export function createApi({ config, store, library, settingsStore, providers, version, now = () => new Date() }) {
+export function createApi({ config, store, library, settingsStore, providers, imageRouter, version, now = () => new Date() }) {
   function currentSettings() {
-    return settingsStore ? settingsStore.load() : { libraryDir: '', preferences: {}, imageModels: [] }
+    return settingsStore ? settingsStore.load() : { libraryDir: '', preferences: {}, imageModels: [], imageSources: [] }
+  }
+
+  function discoveredTools() {
+    if (imageRouter && typeof imageRouter.discovered === 'function') return imageRouter.discovered()
+    return []
+  }
+
+  function sourceSummary(settings) {
+    return listImageSources(settings).map((s, i) => ({
+      id: s.id, label: s.label, type: s.type, tool: s.tool, plugin: s.plugin,
+      modelId: s.modelId, enabled: s.enabled, timeoutMs: s.timeoutMs, priority: i + 1,
+    }))
   }
 
   function libraryInfo() {
@@ -138,12 +152,26 @@ export function createApi({ config, store, library, settingsStore, providers, ve
       models: enabled.map((m) => ({
         id: m.id, label: m.label, model: m.model, type: m.type, priority: m.priority, origin: m.origin,
       })),
-      configured: enabled.length > 0,
+      sources: sourceSummary(settings),
+      discoveredTools: discoveredTools(),
+      fallback: settings.fallback !== false,
+      configured: enabledImageSources(settings).length > 0,
     }
   }
 
   async function status() {
     return { status: 200, json: statusPayload() }
+  }
+
+  async function sources() {
+    return {
+      status: 200,
+      json: {
+        ok: true,
+        discovered: discoveredTools(),
+        sources: sourceSummary(currentSettings()),
+      },
+    }
   }
 
   async function getSettings() {
@@ -155,6 +183,8 @@ export function createApi({ config, store, library, settingsStore, providers, ve
         ok: true,
         settings,
         allModels: listImageModels(config, settings),
+        imageSources: sourceSummary(settings),
+        discoveredTools: discoveredTools(),
         libraryDir: info.libraryDir,
         libraryReady: info.ok,
         libraryStatus: info.status,
@@ -187,6 +217,8 @@ export function createApi({ config, store, library, settingsStore, providers, ve
         libraryDir: dir,
         preferences: body?.preferences ?? current.preferences,
         imageModels: Array.isArray(body?.imageModels) ? body.imageModels : current.imageModels,
+        imageSources: Array.isArray(body?.imageSources) ? body.imageSources : current.imageSources,
+        fallback: body?.fallback !== undefined ? body.fallback : current.fallback,
       })
       const info = libraryInfo()
       return {
@@ -254,10 +286,9 @@ export function createApi({ config, store, library, settingsStore, providers, ve
     const negativePrompt = typeof body?.negativePrompt === 'string' ? body.negativePrompt : (prefs.negativePrompt ?? '')
     const seed = body?.seed ?? null
     const modelId = typeof body?.modelId === 'string' ? body.modelId : (prefs.defaultModelId ?? '')
-
-    const model = pickImageModel(config, settings, modelId)
-    if (!model) {
-      return badRequest('PROVIDER_NOT_CONFIGURED', '未配置可用的生图模型：请到「设置」添加生图模型 API，或在 cordis.patch.yml 配置 providers.imageGenerate')
+    const sourceId = typeof body?.sourceId === 'string' && body.sourceId.trim() ? body.sourceId.trim() : ''
+    if (sourceId && !pickImageSource(settings, sourceId)) {
+      return badRequest('SOURCE_NOT_FOUND', `找不到或已停用生图来源「${sourceId}」`)
     }
 
     const size = sizeFor(aspect, resolution)
@@ -287,19 +318,19 @@ export function createApi({ config, store, library, settingsStore, providers, ve
     }
 
     const firstPath = uniqueTarget(targetDir, `工作台_${stamp}${projectName ? '' : '_' + (title ? title.replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 20) : '生图')}.png`)
-    const result = await providers.imageGenerate({
-      prompt,
-      negativePrompt,
-      outputPath: firstPath,
-      size,
-      n: count,
-      seed,
-      modelId: model.id,
-      aspect,
-      resolution,
-    })
+    const genArgs = { prompt, negativePrompt, outputPath: firstPath, size, n: count, seed, modelId, aspect, resolution, sourceId }
+    let result
+    if (imageRouter && typeof imageRouter.generate === 'function') {
+      result = await imageRouter.generate(genArgs)
+    } else {
+      const fallbackModel = pickImageModel(config, settings, modelId)
+      if (!fallbackModel) {
+        return badRequest('PROVIDER_NOT_CONFIGURED', '未配置可用的生图模型：请到「设置」添加生图模型 API，或在 cordis.patch.yml 配置 providers.imageGenerate')
+      }
+      result = await providers.imageGenerate({ ...genArgs, modelId: fallbackModel.id })
+    }
     if (!result.ok) {
-      const status = result.error === 'PROVIDER_NOT_CONFIGURED' || result.error === 'PROVIDER_KEY_MISSING' ? 400 : 502
+      const status = ['PROVIDER_NOT_CONFIGURED', 'PROVIDER_KEY_MISSING', 'SOURCE_NOT_CONFIGURED', 'SOURCE_NOT_FOUND', 'PLUGIN_TOOL_NOT_FOUND', 'PLUGIN_TOOL_INCOMPATIBLE'].includes(result.error) ? 400 : 502
       return badRequest(result.error ?? 'GENERATE_FAILED', result.message ?? '生成失败', status)
     }
 
@@ -315,8 +346,8 @@ export function createApi({ config, store, library, settingsStore, providers, ve
           project: projectName || null,
           prompt,
           negativePrompt,
-          model: result.model || model.model || '',
-          provider: result.provider || model.type,
+          model: result.model || result.modelLabel || '',
+          provider: result.provider || '',
           aspect,
           resolution,
           seed,
@@ -333,9 +364,16 @@ export function createApi({ config, store, library, settingsStore, providers, ve
       json: {
         ok: true,
         assets: entries,
-        model: { id: model.id, label: model.label, model: result.model || model.model || '' },
+        model: {
+          id: result.sourceId || result.modelId || '',
+          label: result.modelLabel || result.model || '',
+          model: result.model || '',
+          sourceType: result.sourceType || 'builtin',
+          tool: result.tool || '',
+        },
         provider: result.provider,
         size: result.size,
+        attempts: result.attempts || [],
         count: entries.length,
         group,
         source,
@@ -373,7 +411,7 @@ export function createApi({ config, store, library, settingsStore, providers, ve
     return { handled: true }
   }
 
-  return { status, getSettings, saveSettings, assets, projects, generate, file, statusPayload }
+  return { status, getSettings, saveSettings, sources, assets, projects, generate, file, statusPayload }
 }
 
 /**
@@ -389,6 +427,7 @@ export function registerWebApi(ctx, deps) {
   const routes = [
     { path: '/status', handlers: { GET: api.status } },
     { path: '/settings', handlers: { GET: api.getSettings, POST: api.saveSettings } },
+    { path: '/sources', handlers: { GET: api.sources } },
     { path: '/assets', handlers: { GET: api.assets } },
     { path: '/projects', handlers: { GET: api.projects } },
     { path: '/generate', handlers: { POST: api.generate } },

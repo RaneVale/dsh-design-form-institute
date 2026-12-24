@@ -8,6 +8,7 @@ import { normalizeConfig, DEFAULTS } from '../src/config.js'
 import { createLibraryService } from '../src/library.js'
 import { createSettingsStore, pickImageModel } from '../src/settings.js'
 import { createProviders } from '../src/providers.js'
+import { createImageRouter } from '../src/image-router.js'
 import { createApi, registerWebApi, API_PREFIX } from '../src/webapi.js'
 import { createStore } from '../src/state.js'
 import { apply } from '../index.js'
@@ -34,7 +35,7 @@ async function withStubServer(fn) {
   }
 }
 
-function makeApi(libraryDir, env = { STUB_IMG_KEY: 'test-key' }, { seedDir = true } = {}) {
+function makeApi(libraryDir, env = { STUB_IMG_KEY: 'test-key' }, { seedDir = true, tools = [] } = {}) {
   const config = normalizeConfig({})
   const dataDir = mkdtempSync(join(tmpdir(), 'pd-data-'))
   const settingsStore = createSettingsStore({ dataDir })
@@ -49,8 +50,15 @@ function makeApi(libraryDir, env = { STUB_IMG_KEY: 'test-key' }, { seedDir = tru
   const providers = createProviders(config, env, {
     resolveImage: ({ modelId } = {}) => pickImageModel(config, settingsStore.load(), modelId ?? ''),
   })
-  const api = createApi({ config, store, library, settingsStore, providers, version: '2.1.2' })
-  return { config, library, settingsStore, store, providers, api, dataDir, workspaceRoot }
+  const toolsService = {
+    visible: () => tools,
+    registered: (name) => tools.find((t) => t.name === name) ?? null,
+    get: (name) => tools.find((t) => t.name === name) ?? null,
+    register: () => () => {},
+  }
+  const imageRouter = createImageRouter({ ctx: { tools: toolsService }, config, settingsStore, providers })
+  const api = createApi({ config, store, library, settingsStore, providers, imageRouter, version: '2.2.0' })
+  return { config, library, settingsStore, store, providers, imageRouter, toolsService, api, dataDir, workspaceRoot }
 }
 
 /** 模拟真实 DSH webServer：同一 path 重复注册会抛错。 */
@@ -150,18 +158,18 @@ test('工作台 API：未配置模型时诚实报错，配置后按设置生成�
 
 test('工作台 API：每个 path 只注册一条路由（重复注册不抛错），按 method 分发且拒绝跨站 POST', async () => {
   const libraryDir = join(mkdtempSync(join(tmpdir(), 'pd-api2-')), '母文件夹')
-  const { config, library, store, settingsStore, providers } = makeApi(libraryDir)
+  const { config, library, store, settingsStore, providers, imageRouter } = makeApi(libraryDir)
   const web = fakeWebServer()
   const saved = []
   const origRegister = web.register
   web.register = (route) => { const off = origRegister(route); saved.push(route); return off }
-  const disposers = registerWebApi({ webServer: web }, { config, store, library, settingsStore, providers, version: '2.1.2' })
+  const disposers = registerWebApi({ webServer: web }, { config, store, library, settingsStore, providers, imageRouter, version: '2.2.0' })
   // 关键回归：真实宿主同一 path 重复注册会抛错，之前 GET/POST 两条 /settings 导致后面的 /assets 等全部没挂上（404）
-  assert.equal(web.routes.size, 6)
-  assert.equal(disposers.length, 6)
+  assert.equal(web.routes.size, 7)
+  assert.equal(disposers.length, 7)
   assert.deepEqual([...web.routes.keys()].sort(), [
     `${API_PREFIX}/assets`, `${API_PREFIX}/file`, `${API_PREFIX}/generate`,
-    `${API_PREFIX}/projects`, `${API_PREFIX}/settings`, `${API_PREFIX}/status`,
+    `${API_PREFIX}/projects`, `${API_PREFIX}/settings`, `${API_PREFIX}/sources`, `${API_PREFIX}/status`,
   ].sort())
 
   // GET /assets?source=all 必须 200 返回素材列表（带查询串）
@@ -279,7 +287,7 @@ test('对话中的 pd_image_generate 落在工作区项目目录，并复制一�
         providers: { imageGenerate: { type: 'openai', endpoint, apiKeyEnv: 'STUB_IMG_KEY', model: 'gpt-image-1', timeoutMs: 5000 } },
       })
       assert.equal(handle.libraryDir, libraryDir)
-      assert.equal(web.routes.size, 6)
+      assert.equal(web.routes.size, 7)
       const result = await tools.get('pd_image_generate').execute({
         project: 'Aurora', prompt: '极简台灯', outputPath: '05_效果图/hero.png', aspect: '16:9', resolution: '1K',
       })
@@ -352,4 +360,48 @@ test('母文件夹未设置时，对话生图仍落在工作区，仅跳过素�
       else process.env.STUB_IMG_KEY = prevKey
     }
   })
+})
+
+test('工作台 API：扫描已安装插件生图工具，保存为来源后用插件工具生成并登记素材库', async () => {
+  const libraryDir = join(mkdtempSync(join(tmpdir(), 'pd-api-plugin-')), '母文件夹')
+  const received = []
+  const pluginTool = {
+    name: 'plugin_a_generate_image',
+    description: 'Generate a product image',
+    parameters: { type: 'object', properties: { prompt: { type: 'string' }, size: { type: 'string' } }, required: ['prompt'] },
+    async execute(args) {
+      received.push(args)
+      return { images: [{ b64_json: PNG_B64 }] }
+    },
+  }
+  const { api, settingsStore } = makeApi(libraryDir, {}, { tools: [pluginTool] })
+
+  const scan = await api.sources()
+  assert.equal(scan.status, 200)
+  assert.ok(scan.json.discovered.some((t) => t.name === pluginTool.name))
+
+  const saved = await api.saveSettings({
+    body: {
+      libraryDir,
+      preferences: { defaultSourceId: 'p_plugin' },
+      imageSources: [{ id: 'p_plugin', type: 'plugin', label: '插件 A 生图', tool: pluginTool.name, enabled: true }],
+      fallback: true,
+    },
+  })
+  assert.equal(saved.status, 200)
+  assert.equal(settingsStore.load().imageSources[0].tool, pluginTool.name)
+
+  const st = await api.status()
+  assert.equal(st.json.configured, true)
+  assert.equal(st.json.sources[0].type, 'plugin')
+  assert.ok(st.json.discoveredTools.length >= 1)
+
+  const gen = await api.generate({ body: { prompt: '极简台灯', aspect: '1:1', resolution: '1K', count: 1 } })
+  assert.equal(gen.status, 200)
+  assert.equal(gen.json.model.sourceType, 'plugin')
+  assert.equal(gen.json.provider, 'plugin:' + pluginTool.name)
+  assert.equal(received.length, 1)
+  assert.equal(received[0].prompt, '极简台灯')
+  assert.equal(gen.json.assets.length, 1)
+  assert.ok(existsSync(join(libraryDir, gen.json.assets[0].file)))
 })

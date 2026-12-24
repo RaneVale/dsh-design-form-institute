@@ -6,7 +6,7 @@ import { homedir } from 'node:os'
 import { join, isAbsolute } from 'node:path'
 
 /** 插件自身 SemVer，与 DSH 运行时版本无关；每次修改均须按 SemVer 递增并同步 package.json.version */
-export const PLUGIN_VERSION = '2.1.2'
+export const PLUGIN_VERSION = '2.2.0'
 
 export const DEFAULTS = Object.freeze({
   /** 项目子文件夹根：相对路径解析到母文件夹下 */
