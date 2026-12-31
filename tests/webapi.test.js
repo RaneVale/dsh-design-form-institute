@@ -57,7 +57,7 @@ function makeApi(libraryDir, env = { STUB_IMG_KEY: 'test-key' }, { seedDir = tru
     register: () => () => {},
   }
   const imageRouter = createImageRouter({ ctx: { tools: toolsService }, config, settingsStore, providers })
-  const api = createApi({ config, store, library, settingsStore, providers, imageRouter, version: '2.3.0' })
+  const api = createApi({ config, store, library, settingsStore, providers, imageRouter, version: '2.4.0' })
   return { config, library, settingsStore, store, providers, imageRouter, toolsService, api, dataDir, workspaceRoot }
 }
 
@@ -163,7 +163,7 @@ test('工作台 API：每个 path 只注册一条路由（重复注册不抛错�
   const saved = []
   const origRegister = web.register
   web.register = (route) => { const off = origRegister(route); saved.push(route); return off }
-  const disposers = registerWebApi({ webServer: web }, { config, store, library, settingsStore, providers, imageRouter, version: '2.3.0' })
+  const disposers = registerWebApi({ webServer: web }, { config, store, library, settingsStore, providers, imageRouter, version: '2.4.0' })
   // 关键回归：真实宿主同一 path 重复注册会抛错，之前 GET/POST 两条 /settings 导致后面的 /assets 等全部没挂上（404）
   assert.equal(web.routes.size, 7)
   assert.equal(disposers.length, 7)
@@ -404,4 +404,20 @@ test('工作台 API：扫描已安装插件生图工具，保存为来源后用�
   assert.equal(received[0].prompt, '极简台灯')
   assert.equal(gen.json.assets.length, 1)
   assert.ok(existsSync(join(libraryDir, gen.json.assets[0].file)))
+})
+
+test('保存空来源列表仍返回可用的内置来源；/file 拒绝缺失素材', async () => {
+  await withStubServer(async () => {
+    const libraryDir = join(mkdtempSync(join(tmpdir(), 'pd-api-guard-')), '母文件夹')
+    const { api, settingsStore } = makeApi(libraryDir)
+    const saved = await api.saveSettings({ body: { imageSources: [] } })
+    assert.equal(saved.status, 200)
+    assert.equal(saved.json.settings.imageSources.length, 1)
+    assert.equal(settingsStore.load().imageSources[0].type, 'builtin')
+
+    const res = fakeRes()
+    const out = await api.file({ query: { id: 'not-exist' }, res })
+    assert.equal(out.status, 404)
+    assert.equal(res.status, 0)
+  })
 })

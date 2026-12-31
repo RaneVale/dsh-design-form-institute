@@ -4,7 +4,7 @@
  * 命名统一 pd_ 前缀，避免与 DSH 内置工具冲突。
  * ask_user_question 由 DSH 核心提供，这里只生成合规题单（pd_gate_questions）。
  */
-import { basename, dirname, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { createProviders } from './providers.js'
 import { pickImageModel } from './settings.js'
 import {
@@ -403,9 +403,10 @@ export function registerTools(ctx, config, store, deps = {}) {
       const projectDir = store.ensureProject(args.project)
       const relOut = typeof args.outputPath === 'string' ? args.outputPath.trim() : ''
       if (!relOut) return { ok: false, error: 'INVALID_OUTPUT_PATH', message: 'outputPath 必填（相对项目目录的路径）' }
+      if (relOut.includes('\0')) return { ok: false, error: 'INVALID_OUTPUT_PATH', message: 'outputPath 包含非法字符' }
       const absOut = resolve(projectDir, relOut)
-      const inside = absOut === resolve(projectDir) || absOut.startsWith(resolve(projectDir) + sep)
-      if (!inside) return { ok: false, error: 'INVALID_OUTPUT_PATH', message: 'outputPath 必须位于项目目录内' }
+      const inside = absOut.startsWith(resolve(projectDir) + sep)
+      if (!inside) return { ok: false, error: 'INVALID_OUTPUT_PATH', message: 'outputPath 必须位于项目目录内的具体文件' }
 
       const settings = deps.settingsStore ? deps.settingsStore.load() : { preferences: {} }
       const prefs = settings.preferences ?? {}
@@ -443,6 +444,8 @@ export function registerTools(ctx, config, store, deps = {}) {
             if (!img.saved || !img.outputPath) continue
             try {
               const rel = relative(projectDir, img.outputPath)
+              // 插件来源可能返回项目目录外的文件路径；拒绝越界，避免备份写到母文件夹的非预期位置
+              if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) continue
               const entry = info.library.addAsset({
                 absFile: img.outputPath,
                 copyTo: join(info.library.assetsRoot, 'chat', projectFolder, dirname(rel)),

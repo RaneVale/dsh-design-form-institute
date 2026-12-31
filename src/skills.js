@@ -58,7 +58,10 @@ export function installSkills(ctx, config = {}) {
   const registered = []
   const dshHome = resolveDshHome()
   const targetRoot = join(dshHome, 'skills')
-  const skillsApi = typeof ctx.get === 'function' ? ctx.get('skills') : ctx.skills
+  let skillsApi = ctx.skills
+  if (typeof ctx.get === 'function') {
+    try { skillsApi = ctx.get('skills') ?? skillsApi } catch { /* 精简 profile 无 skills 服务，走文件安装通道 */ }
+  }
 
   for (const name of SKILL_NAMES) {
     const skill = loadSkill(name)

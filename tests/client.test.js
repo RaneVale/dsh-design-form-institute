@@ -58,3 +58,12 @@ test('client.js 以 ModuleLoader 格式声明，并注册左侧入口 / 主面�
   const panel = byName['main'].component({})
   assert.ok(panel && panel.type)
 })
+
+test('工作台修复回归：自动来源不锁定 sourceId（失败回退生效），来源/模型监听 id 集合而非长度', async () => {
+  const { readFileSync } = await import('node:fs')
+  const src = readFileSync(new URL('../client/client.js', import.meta.url), 'utf8')
+  assert.match(src, /const sourceKey = sources\.map/)
+  assert.match(src, /const modelKey = models\.map/)
+  assert.match(src, /const explicitSourceId = sourceId && sourceId !== autoSourceId \? sourceId : ''/)
+  assert.match(src, /sourceId: explicitSourceId/)
+})

@@ -1,7 +1,7 @@
 /**
  * 工作流段 A：S1 项目审视 + S2 简报预填（门 A 之前）。
  *
- * 用法：把 meta 与 script 传给 DSH 的 `workflow` 工具，args 传入项目卡 JSON。
+ * 用法：作为根 agent 驱动 S1/S2 子代理的参考脚本（DSH 0.4 已移除 `workflow` 工具），args 传入项目卡 JSON。
  * 工作流不发起人机交互：本段结束即返回审视卡与预填简报，由根 agent 调
  * pd_gate_questions(gate=A) + ask_user_question + pd_record_decision(gate=A)。
  */

@@ -26,7 +26,7 @@
 
 | 字段 | 作用 | 本插件取值 |
 |---|---|---|
-| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `2.3.0` |
+| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `2.4.0` |
 | `engines.dsh` | 声明支持的 DSH 运行时 SemVer 范围；不满足时安装/启动拒绝或跳过整层 | `>=0.3.0-rc.1`（0.3.0 及以上，含 0.4.x，无上限） |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 未声明 `engines.dsh` 时才由 DSH 逐项校验；此处不重复约束 | **不声明** |
 | `engines.node` | Node.js 最低版本 | `>=18` |
@@ -34,6 +34,22 @@
 **版本策略：按最新版 DSH 规范设计，运行时兼容 `0.3.0-rc.1` 及以上全部版本（不设上限）。** 下限写 `>=0.3.0-rc.1` 而不是 `>=0.3.0`，是因为 SemVer 中 `0.3.0-rc.1 < 0.3.0`，写 `>=0.3.0` 会把 0.3.0 的预发布版排除在外。`npm run check` 与 `tests/compatibility.test.js` 会以兼容性矩阵持续校验该下限与无上限策略。
 
 本版本起放弃 `0.2.2` 支持，按 DSH `0.3.0` 的展示元数据规范（`locale/en.json` 锚点 + `locale/zh.json` 中文名 + `icon.svg`）提供中文显示名；不 import `@deepseek-ai/dsh*` 内部实现，不设 `engines.dsh` 上限，因此 DSH 升级不会锁死本插件。
+
+---
+
+## 2.4.0
+
+- **全功能 BUG 排查与修复（20 处）**：
+  - 生图路由 `extractImages` 不再只认固定字段名，任意字段的图片路径 / data URL / base64 均可识别，同时跳过输入回显字段避免误提取提示词中的 URL；JSON 字符串解析失败时继续按文本提取；多图下载失败不再导致编号跳号；修复 data URL 尾部混入文本的问题；
+  - `vlmAnalyze` / `webResearch` 网络异常改为返回结构化 `PROVIDER_REQUEST_FAILED`，评审图片缺失返回 `IMAGE_FILE_MISSING`（P1 评审不得静默少看图）；补齐 GIF 魔数识别；
+  - 工作台「自动」来源不再锁定 `sourceId`，设置中的「失败时自动尝试下一个」真正生效；来源 / 模型下拉改为监听 id 集合而非列表长度，替换来源后不再出现失效选中；
+  - 保存空生图来源列表时自动补内置来源，与读取逻辑一致；超时参数增加 1 小时上限；
+  - 素材备份目录先校验在母文件夹内再落盘；母文件夹缓存校验目录类型；损坏的项目映射容错；
+  - `pd_image_generate` 拒绝 `outputPath` 指向项目目录本身或含 NUL，对话备份强制校验相对路径不越界；`safeWrite` 改用 `relative` 判定边界；`/file` 文件竞态删除返回 404；G1 缺失域判断兼容 `null`；精简 profile 下 `ctx.get('skills')` 异常容错；
+  - Node 18.0–18.16 无 `AbortSignal.timeout` 的降级兼容；
+  - 修正 `cordis.patch.yml` 中 `settings.json` 与 `projectsDir` 注释、工作流脚本中已移除的 `workflow` 工具描述；
+- 新增 `tests/providers.test.js` 与 10 项回归测试，`npm run check` 全过、`npm test` **73/73** 通过；
+- 本次属大改动（多模块行为修复与工作台回退逻辑修正）：`2.3.0` → `2.4.0`（第二位 +1，第三位归零，第一位固定不动）。
 
 ---
 

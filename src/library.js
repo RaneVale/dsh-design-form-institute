@@ -84,7 +84,11 @@ export function createLibrary({ libraryDir, projectsRoot, now = () => new Date()
   // ---------- 项目文件夹：<时间>_<项目名> ----------
 
   function loadProjectMap() {
-    return readJson(projectsMapFile, { version: 1, projects: {} })
+    const data = readJson(projectsMapFile, { version: 1, projects: {} })
+    if (!data || typeof data !== 'object' || !data.projects || typeof data.projects !== 'object') {
+      return { version: 1, projects: {} }
+    }
+    return data
   }
 
   function saveProjectMap(map) {
@@ -99,8 +103,9 @@ export function createLibrary({ libraryDir, projectsRoot, now = () => new Date()
     const key = String(project ?? '').trim()
     const safe = sanitizeProjectName(key)
     const map = loadProjectMap()
-    const mapped = map.projects[key] ?? map.projects[safe]
-    if (mapped) {
+    const mapped = typeof map.projects[key] === 'string' ? map.projects[key]
+      : (typeof map.projects[safe] === 'string' ? map.projects[safe] : '')
+    if (mapped && !mapped.includes('..') && !isAbsolute(mapped)) {
       const dir = join(projects, mapped)
       mkdirSync(dir, { recursive: true })
       if (!map.projects[key]) { map.projects[key] = mapped; saveProjectMap(map) }
@@ -179,7 +184,7 @@ export function createLibrary({ libraryDir, projectsRoot, now = () => new Date()
 
   function isInsideRoot(abs) {
     const rel = relative(root, abs)
-    return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
+    return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)
   }
 
   function describeFile(abs, ext) {
@@ -208,6 +213,8 @@ export function createLibrary({ libraryDir, projectsRoot, now = () => new Date()
     if (!IMAGE_EXTS.has(ext)) throw new Error(`不支持的素材类型: ${ext || '(无扩展名)'}`)
     let stored = absFile
     if (copyTo) {
+      // 先校验备份目录在母文件夹内，再落盘，避免越界复制留下垃圾文件
+      if (!isInsideRoot(resolve(copyTo))) throw new Error('素材备份目录必须位于插件母文件夹内')
       mkdirSync(copyTo, { recursive: true })
       const dest = uniquePath(copyTo, name)
       copyFileSync(absFile, dest)
@@ -325,8 +332,12 @@ export function createLibraryService({ settingsStore, projectsDir = 'projects', 
   function inspect() {
     const dir = configuredDir()
     if (!dir) return fail('not-set', '', '尚未设置母文件夹，请到「设置」填写路径并保存')
-    if (cached && cachedRoot === dir && existsSync(dir)) {
-      return { ok: true, status: 'ready', libraryDir: cached.root, library: cached, message: '' }
+    if (cached && cachedRoot === dir) {
+      try {
+        if (statSync(dir).isDirectory()) {
+          return { ok: true, status: 'ready', libraryDir: cached.root, library: cached, message: '' }
+        }
+      } catch { /* 目录被删除或替换，重新检查 */ }
     }
     let stat = null
     try { stat = statSync(dir) } catch { stat = null }

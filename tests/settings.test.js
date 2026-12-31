@@ -92,3 +92,18 @@ test('比例与分辨率映射尺寸', () => {
   assert.equal(sizeFor('9:16', '2K'), '1728x3072')
   assert.equal(sizeFor('未知', '9K', 'fallback'), 'fallback')
 })
+
+test('保存空生图来源列表时自动补内置来源，返回结果与 load 一致；超时上限受保护', () => {
+  const { s } = store()
+  const saved = s.save({ libraryDir: '', preferences: {}, imageModels: [], imageSources: [] })
+  assert.equal(saved.imageSources.length, 1)
+  assert.equal(saved.imageSources[0].type, 'builtin')
+  assert.equal(s.load().imageSources.length, 1)
+  assert.throws(() => s.save({
+    libraryDir: '', preferences: {}, imageModels: [],
+    imageSources: [{ type: 'builtin', timeoutMs: 99999999 }],
+  }), /3600000/)
+  assert.throws(() => s.save({
+    libraryDir: '', preferences: {}, imageModels: [{ type: 'openai', endpoint: 'https://x', apiKeyEnv: 'K', timeoutMs: 99999999 }],
+  }), /3600000/)
+})

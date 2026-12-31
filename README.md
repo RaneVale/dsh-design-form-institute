@@ -6,7 +6,7 @@
 
 > **纯 ESM JavaScript · 零构建步骤 · 零第三方运行时依赖** — 从 GitHub 直接安装无需 `allowBuilds` 授权。
 
-**插件版本：`2.3.0`** · **DSH 兼容性：`>=0.3.0-rc.1`（含 0.4.x，0.3.0 及以上全部版本）** · **显示名称：造形研究院（中文界面）/ dsh-Design Form Institute（英文界面）**
+**插件版本：`2.4.0`** · **DSH 兼容性：`>=0.3.0-rc.1`（含 0.4.x，0.3.0 及以上全部版本）** · **显示名称：造形研究院（中文界面）/ dsh-Design Form Institute（英文界面）**
 
 ---
 
@@ -94,7 +94,7 @@ $DSH_HOME/design-form-institute/settings.json   插件设置（母文件夹路�
 
 | 字段 | 取值 | 说明 |
 |---|---|---|
-| `version` | `2.3.0` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
+| `version` | `2.4.0` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
 | `engines.dsh` | `>=0.3.0-rc.1` | DSH 运行时版本下限；无上限，覆盖 0.4.x 及后续版本 |
 | `engines.node` | `>=18` | Node.js 最低版本 |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 不声明 | 避免与 `engines.dsh` 形成双重约束 |

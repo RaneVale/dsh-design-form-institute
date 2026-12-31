@@ -36,8 +36,16 @@ const COUNT_KEYS = ['n', 'count', 'num', 'numImages', 'num_images', 'number', 'b
 const OUTPUT_KEYS = ['outputPath', 'output', 'savePath', 'save_path', 'filePath', 'file_path', 'filename', 'path']
 const MODEL_KEYS = ['model', 'modelName', 'model_name', 'modelId', 'model_id']
 
-function randomId(prefix) {
-  return `${prefix}_${Math.random().toString(36).slice(2, 10)}`
+/** Node 18.0–18.16 没有 AbortSignal.timeout，做等价降级避免运行时 TypeError。 */
+export function timeoutSignal(ms) {
+  const timeout = Number(ms) > 0 ? Number(ms) : DEFAULT_TIMEOUT_MS
+  if (typeof AbortSignal?.timeout === 'function') return AbortSignal.timeout(timeout)
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeout)
+  if (typeof timer.unref === 'function') timer.unref()
+  const signal = controller.signal
+  signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
+  return signal
 }
 
 function guessExt(buffer) {
@@ -218,8 +226,9 @@ export function extractImages(value, { maxDepth = 6, maxNodes = 500 } = {}) {
     if (!s) return
     // Markdown 图片：![alt](url-or-path)
     for (const m of s.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)) pushCandidate(m[1].trim())
-    // 直接是 data URL 或纯 base64
-    if (/^data:image\/[a-z0-9.+-]+;base64,/i.test(s)) return push('dataUrl', s)
+    // 直接是 data URL 或纯 base64（去掉逗号后的尾巴，避免把附带文本混入 base64 数据）
+    const dataUrl = /^(data:image\/[a-z0-9.+-]+;base64,)([a-zA-Z0-9+/=\s]+)/i.exec(s)
+    if (dataUrl) return push('dataUrl', dataUrl[1] + dataUrl[2].replace(/\s+/g, ''))
     if (/^https?:\/\//i.test(s)) return push('url', s)
     if (isAbsolute(s) && IMAGE_EXTS.has(extname(s).toLowerCase()) && existsSync(s)) return push('file', s)
     if (s.length >= 64 && /^[a-zA-Z0-9+/=\s]+$/.test(s)) {
@@ -230,10 +239,15 @@ export function extractImages(value, { maxDepth = 6, maxNodes = 500 } = {}) {
         if (compact.length > 1000) return push('base64', compact)
       } catch { /* 普通文本 */ }
     }
-    // 工具常返回 JSON 字符串
+    // 工具常返回 JSON 字符串；解析失败或其中不含图片时继续按文本提取，避免漏掉夹带的路径/URL
+    let parsedJson = false
     if (s.startsWith('{') || s.startsWith('[')) {
-      try { visit(JSON.parse(s), 1) } catch { /* 普通文本 */ }
-      return
+      const before = found.length
+      try {
+        visit(JSON.parse(s), 1)
+        parsedJson = true
+      } catch { /* 普通文本，继续走文本提取 */ }
+      if (parsedJson && found.length > before) return
     }
     // 文本里夹带图片路径或 URL
     for (const m of s.matchAll(/https?:\/\/[^\s"'<>)]+/gi)) pushCandidate(m[0])
@@ -263,12 +277,11 @@ export function extractImages(value, { maxDepth = 6, maxNodes = 500 } = {}) {
       for (const item of node) visit(item, depth + 1)
       return
     }
+    // 遍历所有字段的值（不再只认固定字段名），兼容「result / image_data / generated_files」等命名；
+    // 仅跳过输入回显字段，避免把用户提示词里的 URL 误当成生成结果
     for (const [key, val] of Object.entries(node)) {
-      if (/^(url|image|imageUrl|image_url|path|file|filePath|outputPath|b64|b64_json|base64|data|content|text|images|results|attachments)$/i.test(key)) {
-        visit(val, depth + 1)
-      } else if (val && typeof val === 'object') {
-        visit(val, depth + 1)
-      }
+      if (/^(prompt|negativePrompt|negative_prompt|instruction|query|request)$/i.test(key)) continue
+      visit(val, depth + 1)
     }
   }
 
@@ -279,9 +292,9 @@ export function extractImages(value, { maxDepth = 6, maxNodes = 500 } = {}) {
 /** 把提取到的图片统一落盘到目标路径（多张用 -2/-3 命名）。 */
 async function saveExtracted(extracted, outputPath, timeoutMs) {
   const images = []
-  for (let i = 0; i < extracted.length; i++) {
-    const item = extracted[i]
-    const target = targetPathFor(outputPath, i)
+  let index = 0
+  for (const item of extracted) {
+    const target = targetPathFor(outputPath, index)
     if (!target) break
     let buffer = null
     let url = null
@@ -293,6 +306,7 @@ async function saveExtracted(extracted, outputPath, timeoutMs) {
       const src = resolve(item.payload)
       if (src === resolve(target)) {
         images.push({ url: null, b64_json: null, outputPath: target, saved: true })
+        index++
         continue
       }
       if (existsSync(src)) {
@@ -301,13 +315,15 @@ async function saveExtracted(extracted, outputPath, timeoutMs) {
           mkdirSync(dirname(target), { recursive: true })
           copyFileSync(src, target)
           images.push({ url: null, b64_json: null, outputPath: target, saved: true })
+          index++
           continue
         }
       }
+      continue
     } else if (item.type === 'url') {
       url = item.payload
       try {
-        const resp = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) })
+        const resp = await fetch(url, { signal: timeoutSignal(timeoutMs) })
         if (resp.ok) buffer = Buffer.from(await resp.arrayBuffer())
       } catch { /* 下载失败保留 url，不落盘 */ }
     }
@@ -320,9 +336,9 @@ async function saveExtracted(extracted, outputPath, timeoutMs) {
       mkdirSync(dirname(dest), { recursive: true })
       writeFileSync(dest, buffer)
       images.push({ url, b64_json: null, outputPath: dest, saved: true })
-    } else if (url) {
-      images.push({ url, b64_json: null, outputPath: target, saved: false })
+      index++
     }
+    // 下载失败或损坏的数据不占位，保证后续有效图片编号连续
   }
   return images
 }
@@ -347,7 +363,7 @@ export async function generateViaPluginTool(toolsService, source, args) {
       callId: `dfi-${Date.now()}`,
       name: source.tool,
       arguments: mapped.args,
-      signal: AbortSignal.timeout(source.timeoutMs || DEFAULT_TIMEOUT_MS),
+      signal: timeoutSignal(source.timeoutMs || DEFAULT_TIMEOUT_MS),
     }
     raw = await definition.execute(mapped.args, exec)
   } catch (error) {

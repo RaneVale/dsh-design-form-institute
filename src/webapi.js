@@ -401,13 +401,16 @@ export function createApi({ config, store, library, settingsStore, providers, im
     if (!IMAGE_EXTS.has(ext)) {
       return { status: 404, json: { ok: false, error: 'NOT_FOUND', message: '不是受支持的图片' } }
     }
-    const st = statSync(abs)
+    let size
+    try { size = statSync(abs).size } catch {
+      return { status: 404, json: { ok: false, error: 'NOT_FOUND', message: '素材文件已不存在' } }
+    }
     res.writeHead(200, {
       'content-type': MIME[ext] ?? 'application/octet-stream',
-      'content-length': String(st.size),
+      'content-length': String(size),
       'cache-control': 'private, max-age=30',
     })
-    createReadStream(abs).pipe(res)
+    createReadStream(abs).on('error', () => { if (!res.writableEnded) res.destroy() }).pipe(res)
     return { handled: true }
   }
 

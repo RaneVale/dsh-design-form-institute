@@ -41,3 +41,8 @@ test('预算硬上限计数', () => {
   assert.equal(store.consumeBudget('Aurora', 'images').ok, true)
   assert.equal(store.consumeBudget('Aurora', 'images').reason, 'BUDGET_EXCEEDED')
 })
+
+test('safeWrite 拒绝将目标指向项目目录本身', () => {
+  const store = tempStore()
+  assert.throws(() => store.safeWrite('Aurora', '.', '内容'), /路径越界/)
+})

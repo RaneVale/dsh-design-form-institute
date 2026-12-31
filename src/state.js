@@ -6,7 +6,7 @@
  * 仅插件自有的 state/*.json 与 11_项目纪要.md（追加写）允许更新。
  */
 import { mkdirSync, writeFileSync, readFileSync, existsSync, appendFileSync } from 'node:fs'
-import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 export const PROJECT_DIRS = Object.freeze([
   '04_方向草图',
@@ -40,8 +40,8 @@ export function sanitizeProjectName(name) {
 }
 
 function assertInside(base, target) {
-  const relative = resolve(target).slice(resolve(base).length)
-  if (relative !== '' && !relative.startsWith(sep)) {
+  const rel = relative(resolve(base), resolve(target))
+  if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
     throw new Error('路径越界，拒绝写入')
   }
 }

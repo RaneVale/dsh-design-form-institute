@@ -221,3 +221,52 @@ test('设置中的生图来源持久化，旧设置自动补内置来源', () =>
   assert.throws(() => s.save({ libraryDir: '', preferences: {}, imageModels: [], imageSources: [{ type: 'plugin', tool: '' }] }), /工具名/)
   assert.equal(listImageSources({}).length, 1)
 })
+
+test('任意字段名都能提取图片，且跳过输入回显字段避免误提取 prompt 中的 URL', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pd-extract-keys-'))
+  const file = join(dir, 'result.png')
+  writeFileSync(file, PNG_1)
+  const extracted = extractImages({
+    prompt: '参考 https://example.com/reference.png 的风格',
+    result: file,
+    image_data: 'data:image/png;base64,' + PNG_1.toString('base64'),
+    generated_files: [{ generated_path: file }],
+  })
+  assert.ok(extracted.some((x) => x.type === 'file' && x.payload === file))
+  assert.ok(extracted.some((x) => x.type === 'dataUrl'))
+  assert.ok(!extracted.some((x) => x.type === 'url' && String(x.payload).includes('example.com')))
+})
+
+test('JSON 字符串解析失败时仍按文本提取夹带的图片路径', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pd-extract-text-'))
+  const file = join(dir, 'broken.png')
+  writeFileSync(file, PNG_1)
+  const extracted = extractImages({ content: [{ type: 'text', text: '{not-json 结果见 ' + file + ' }' }] })
+  assert.ok(extracted.some((x) => x.type === 'file' && x.payload === file))
+})
+
+test('多图保存序号连续，不因下载失败的 URL 跳号', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pd-save-seq-'))
+  const a = join(dir, 'a.png')
+  const c = join(dir, 'c.png')
+  writeFileSync(a, PNG_1)
+  writeFileSync(c, PNG_1)
+  const out = join(dir, 'out.png')
+  const tool = {
+    name: 'plugin_multi_image',
+    description: 'generate images',
+    parameters: { type: 'object', properties: { prompt: { type: 'string' } }, required: ['prompt'] },
+    async execute() {
+      return { result: [a, 'http://127.0.0.1:1/unreachable.png', c] }
+    },
+  }
+  const res = await generateViaPluginTool(fakeTools([tool]), { tool: tool.name, label: 'A', id: 'p', timeoutMs: 1500 }, {
+    prompt: 'x', outputPath: out,
+  })
+  assert.equal(res.ok, true)
+  assert.equal(res.images.length, 2)
+  assert.equal(res.images[0].outputPath, out)
+  assert.equal(res.images[1].outputPath, join(dir, 'out-2.png'))
+  assert.ok(existsSync(join(dir, 'out-2.png')))
+  assert.ok(!existsSync(join(dir, 'out-3.png')))
+})

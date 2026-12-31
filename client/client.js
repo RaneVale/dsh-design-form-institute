@@ -220,6 +220,10 @@ window.__ModuleLoader__.load({
       const prefs = (status && status.preferences) || {}
       const models = (status && status.models) || []
       const sources = ((status && status.sources) || []).filter((s) => s.enabled !== false)
+      const sourceKey = sources.map((s) => s.id + ':' + s.enabled).join('|')
+      const modelKey = models.map((m) => m.id).join('|')
+      const autoSource = sources.find((s) => s.id === prefs.defaultSourceId) || sources[0] || null
+      const autoSourceId = autoSource ? autoSource.id : ''
 
       const [prompt, setPrompt] = useState('')
       const [negativePrompt, setNegativePrompt] = useState(prefs.negativePrompt || '')
@@ -257,7 +261,7 @@ window.__ModuleLoader__.load({
           const def = sources.find((s) => s.id === prefs.defaultSourceId)
           setSourceId((def || sources[0]).id)
         }
-      }, [sources.length])
+      }, [sourceKey, prefs.defaultSourceId])
 
       useEffect(() => {
         if (!models.length) { setModelId(''); return }
@@ -265,7 +269,7 @@ window.__ModuleLoader__.load({
           const def = models.find((m) => m.id === prefs.defaultModelId)
           setModelId((def || models[0]).id)
         }
-      }, [models.length])
+      }, [modelKey, prefs.defaultModelId])
 
       const selectedSource = sources.find((s) => s.id === sourceId) || null
       const pluginSource = Boolean(selectedSource && selectedSource.type === 'plugin')
@@ -275,6 +279,9 @@ window.__ModuleLoader__.load({
         if (!prompt.trim()) { setError('请先填写提示词'); return }
         if (!status || !status.libraryReady) { setError(status && status.libraryMessage ? status.libraryMessage : '尚未设置母文件夹，请先到「设置」手动填写路径'); return }
         if (!status || !status.configured) { setError('尚未配置可用的生图来源，请先到「设置」添加生图模型 API 或已安装插件的生图工具'); return }
+        // 选中自动首选来源时不传 sourceId，让后端按默认来源 + 优先级 + 失败回退工作；
+        // 若显式选择其它来源，则锁定该来源（不回退），尊重用户的指定
+        const explicitSourceId = sourceId && sourceId !== autoSourceId ? sourceId : ''
         setBusy(true); setError(''); setInfo('')
         request('/generate', {
           method: 'POST',
@@ -283,7 +290,7 @@ window.__ModuleLoader__.load({
             negativePrompt,
             title: title.trim(),
             project: project || '',
-            sourceId,
+            sourceId: explicitSourceId,
             modelId,
             aspect,
             resolution,
@@ -336,6 +343,7 @@ window.__ModuleLoader__.load({
             h('select', { className: 'dfi-select', value: sourceId, onChange: (e) => setSourceId(e.target.value), disabled: !sources.length },
               sources.length
                 ? sources.map((s) => h('option', { key: s.id, value: s.id },
+                    (s.id === autoSourceId ? '自动 · ' : '仅此来源 · ') +
                     (s.type === 'plugin' ? '插件 · ' : '自带 API · ') + s.label + (s.tool ? '（' + s.tool + '）' : '') + ' · 优先级 ' + s.priority))
                 : h('option', { value: '' }, '未配置来源'))),
           h('div', { className: 'dfi-field' },

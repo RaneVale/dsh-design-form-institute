@@ -112,3 +112,17 @@ test('素材文件解析只允许母文件夹内的图片', () => {
   assert.equal(library.resolveSafeFile('library/note.txt'), null)
   assert.ok(formatStamp(new Date(2026, 11, 23, 18, 5)) === '20261223-1805')
 })
+
+test('素材备份拒绝越界目录且不落盘，项目映射损坏时容错', () => {
+  const { root, library } = tmpLibrary()
+  const src = fakeImage(mkdtempSync(join(tmpdir(), 'pd-src-')))
+  const outside = join(root, 'outside-backup')
+  assert.throws(() => library.addAsset({ absFile: src, copyTo: outside, source: 'chat' }), /母文件夹内/)
+  assert.ok(!existsSync(outside), '越界备份不得创建目录')
+  assert.equal(library.stats().assets, 0)
+
+  // 损坏的 projectsMap 不应导致 ensureProjectFolder 抛错
+  writeFileSync(join(library.projectsRoot, '.projects.json'), '{"version":1,"projects":null}', 'utf8')
+  const dir = library.ensureProjectFolder('NewProject')
+  assert.ok(existsSync(dir))
+})

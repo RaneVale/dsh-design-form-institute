@@ -7,9 +7,21 @@
  * 图像生成支持多模型：由 options.resolveImage({ modelId }) 按「指定模型 → 默认喜好 → 优先级」
  * 选出本次使用的模型（见 src/settings.js 的 pickImageModel）。
  */
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
 import { sizeFor } from './settings.js'
+
+/** Node 18.0–18.16 没有 AbortSignal.timeout，做等价降级避免运行时 TypeError。 */
+function timeoutSignal(ms) {
+  const timeout = Number(ms) > 0 ? Number(ms) : 120000
+  if (typeof AbortSignal?.timeout === 'function') return AbortSignal.timeout(timeout)
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeout)
+  if (typeof timer.unref === 'function') timer.unref()
+  const signal = controller.signal
+  signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
+  return signal
+}
 
 function unavailable(provider, message) {
   return { ok: false, error: 'PROVIDER_NOT_CONFIGURED', provider, message }
@@ -19,6 +31,14 @@ function keyMissing(envName) {
   return { ok: false, error: 'PROVIDER_KEY_MISSING', message: `环境变量 ${envName} 未设置` }
 }
 
+function requestFailed(error) {
+  return {
+    ok: false,
+    error: 'PROVIDER_REQUEST_FAILED',
+    message: error instanceof Error ? error.message : String(error),
+  }
+}
+
 async function postJson(endpoint, body, { apiKey, timeoutMs }) {
   const headers = { 'content-type': 'application/json' }
   if (apiKey) headers.authorization = `Bearer ${apiKey}`
@@ -26,7 +46,7 @@ async function postJson(endpoint, body, { apiKey, timeoutMs }) {
     method: 'POST',
     headers,
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(timeoutMs),
+    signal: timeoutSignal(timeoutMs),
   })
   const text = await response.text()
   let json
@@ -61,6 +81,7 @@ function guessExt(buffer) {
   if (buffer.length >= 8 && buffer[0] === 0x89 && buffer[1] === 0x50) return '.png'
   if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8) return '.jpg'
   if (buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF') return '.webp'
+  if (buffer.length >= 6 && (buffer.toString('ascii', 0, 6) === 'GIF87a' || buffer.toString('ascii', 0, 6) === 'GIF89a')) return '.gif'
   return ''
 }
 
@@ -113,7 +134,7 @@ export function createProviders(config, env = process.env, options = {}) {
     try {
       result = await postJson(cfg.endpoint, body, { apiKey, timeoutMs: cfg.timeoutMs })
     } catch (error) {
-      return { ok: false, error: 'PROVIDER_REQUEST_FAILED', message: error instanceof Error ? error.message : String(error) }
+      return requestFailed(error)
     }
     if (!result.ok) return result
 
@@ -130,7 +151,7 @@ export function createProviders(config, env = process.env, options = {}) {
         buffer = Buffer.from(item.b64_json, 'base64')
       } else if (typeof item.url === 'string' && item.url && outputPath) {
         try {
-          const resp = await fetch(item.url, { signal: AbortSignal.timeout(cfg.timeoutMs) })
+          const resp = await fetch(item.url, { signal: timeoutSignal(cfg.timeoutMs) })
           if (resp.ok) buffer = Buffer.from(await resp.arrayBuffer())
         } catch { /* 下载失败则保留 url，不落盘 */ }
       }
@@ -171,6 +192,11 @@ export function createProviders(config, env = process.env, options = {}) {
     }
     const apiKey = vlmCfg.apiKeyEnv ? env[vlmCfg.apiKeyEnv] : undefined
     if (vlmCfg.type === 'openai' && !apiKey) return keyMissing(vlmCfg.apiKeyEnv || '（未填写 apiKeyEnv）')
+    // 评审官必须能看全所有图：缺失图片文件要如实报错，不得静默少看
+    const missing = (Array.isArray(imagePaths) ? imagePaths : []).filter((p) => !existsSync(p))
+    if (vlmCfg.type === 'openai' && missing.length) {
+      return { ok: false, error: 'IMAGE_FILE_MISSING', message: `待评审图片不存在：${missing.join('、')}` }
+    }
     // P1 盲评：仅允许「定位 + 约束 + 强度档」，绝不透传生成提示词
     const safeContext = {
       positioning: blindContext.positioning ?? '',
@@ -185,12 +211,17 @@ export function createProviders(config, env = process.env, options = {}) {
             role: 'user',
             content: [
               { type: 'text', text: `${prompt}\n\n[盲评上下文]\n${JSON.stringify(safeContext)}` },
-              ...imagePaths.map((p) => ({ type: 'image_url', image_url: { url: imageDataUrl(p) } })),
+              ...(Array.isArray(imagePaths) ? imagePaths : []).map((p) => ({ type: 'image_url', image_url: { url: imageDataUrl(p) } })),
             ],
           }],
         }
       : { prompt, imagePaths, blindContext: safeContext, model: vlmCfg.model || undefined }
-    const result = await postJson(vlmCfg.endpoint, body, { apiKey, timeoutMs: vlmCfg.timeoutMs })
+    let result
+    try {
+      result = await postJson(vlmCfg.endpoint, body, { apiKey, timeoutMs: vlmCfg.timeoutMs })
+    } catch (error) {
+      return requestFailed(error)
+    }
     if (!result.ok) return result
     const content = result.data?.choices?.[0]?.message?.content ?? result.data?.content ?? result.data?.analysis ?? ''
     return { ok: true, provider: vlmCfg.type, content, blindContext: safeContext }
@@ -201,10 +232,15 @@ export function createProviders(config, env = process.env, options = {}) {
       return unavailable('webResearch', '未配置检索 provider；无来源时请降级为「无依据，属假设」，不得编造调研数据')
     }
     const apiKey = webCfg.apiKeyEnv ? env[webCfg.apiKeyEnv] : undefined
-    const result = await postJson(webCfg.endpoint, { query, maxSources, model: webCfg.model || undefined }, {
-      apiKey,
-      timeoutMs: webCfg.timeoutMs,
-    })
+    let result
+    try {
+      result = await postJson(webCfg.endpoint, { query, maxSources, model: webCfg.model || undefined }, {
+        apiKey,
+        timeoutMs: webCfg.timeoutMs,
+      })
+    } catch (error) {
+      return requestFailed(error)
+    }
     if (!result.ok) return result
     const results = Array.isArray(result.data?.results) ? result.data.results : []
     return {

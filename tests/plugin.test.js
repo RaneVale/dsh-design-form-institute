@@ -108,3 +108,29 @@ test('非法配置响亮失败', () => {
   assert.throws(() => apply(ctx, { defaultScope: 'D' }), /defaultScope/)
   assert.throws(() => apply(ctx, { providers: { imageGenerate: { type: 'invalid' } } }), /providers\.imageGenerate\.type/)
 })
+
+test('pd_image_generate 拒绝指向项目目录本身或含 NUL 的 outputPath', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'pd-guard-'))
+  const dshHome = mkdtempSync(join(tmpdir(), 'pd-guard-home-'))
+  const prev = process.env.DSH_HOME
+  process.env.DSH_HOME = dshHome
+  try {
+    const tools = new Map()
+    const ctx = {
+      tools: { register: (spec) => { tools.set(spec.name, spec); return () => tools.delete(spec.name) } },
+      systemPrompt: { section: () => () => {} },
+      get: () => undefined,
+      effect: () => () => {},
+    }
+    apply(ctx, { projectsDir: root, installSkillsToHome: false })
+    const dot = await tools.get('pd_image_generate').execute({ project: 'Aurora', prompt: 'x', outputPath: '.' })
+    assert.equal(dot.ok, false)
+    assert.equal(dot.error, 'INVALID_OUTPUT_PATH')
+    const nul = await tools.get('pd_image_generate').execute({ project: 'Aurora', prompt: 'x', outputPath: 'a\0.png' })
+    assert.equal(nul.ok, false)
+    assert.equal(nul.error, 'INVALID_OUTPUT_PATH')
+  } finally {
+    if (prev === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prev
+  }
+})

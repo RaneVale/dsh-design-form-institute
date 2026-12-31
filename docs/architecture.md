@@ -13,7 +13,7 @@ DSH 官方文档《打包与安装插件》明确指出：从 GitHub 安装（`d
 - DSH 0.4 兼容：`cordis.patch.yml` 的 preset 已移除 0.4 删除的 `dsh-workflow-ptc` / `dsh-tool-workflow` 与 `workflowEngine` 隔离组（与 0.4 标准预设一致）；`src/image-router.js` 同时兼容 0.3 的 `visible()`/`registered()` 与 0.4 `ToolRegistry` 的 `getAll()`/`get()`；客户端槽位、`webServer.register`、`ctx.systemPrompt.section` 与 `ctx.tools.register` 保持不变；
 - 显示名称：DSH 0.3.0 的 `@deepseek-ai/dsh-app-boot` `readPluginMeta` 以 `${specifier}/locale/en.json` 为锚点扫描同目录语言文件并读取 `meta.title` / `meta.description`，同时支持顶层 `icon` 字段或 `./icon` 导出。本包导出 `./locale/*.json` 与 `./icon`，`locale/zh.json` 的 `meta.title` 为「造形研究院」（中文界面显示名）、`locale/en.json` 的 `meta.title` 为 `dsh-Design Form Institute`（英文界面显示名），不激活插件代码即可在插件管理 / 设置页显示中文名称；
 - 不声明 `@deepseek-ai/dsh*` peer 范围，避免与 `engines.dsh` 形成双重约束；不 import `@deepseek-ai/dsh*` 内部实现，仅使用 0.3.0–0.4 均稳定的核心服务，确保新版 DSH 不锁死本插件；
-- `version: 2.3.0` 是插件自身 SemVer，与 DSH 运行时版本无关，在 `src/config.js` 的 `PLUGIN_VERSION` 中同步并由 `npm run check` 校验一致；每次修改都必须按 CHANGELOG 中的规则升版（小改动只改第三位、大改动改第二位且第三位归零、第一位固定不动除非用户明确要求）。
+- `version: 2.4.0` 是插件自身 SemVer，与 DSH 运行时版本无关，在 `src/config.js` 的 `PLUGIN_VERSION` 中同步并由 `npm run check` 校验一致；每次修改都必须按 CHANGELOG 中的规则升版（小改动只改第三位、大改动改第二位且第三位归零、第一位固定不动除非用户明确要求）。
 
 结果：本人执行 `dsh plugin --profile web add ./dsh-design-form-institute` 可装；别人执行 `dsh plugin --profile web add github:RaneVale/dsh-design-form-institute` 同样可装，无需构建授权。
 

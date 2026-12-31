@@ -65,6 +65,7 @@ export function normalizeModel(input = {}, seen = new Set()) {
   if (!PROVIDER_TYPES.has(type)) throw new Error(`模型 ${id}: type 必须是 openai 或 custom`)
   const timeoutMs = raw.timeoutMs ?? 120000
   assertInt(`模型 ${id} 的 timeoutMs`, timeoutMs, 1)
+  if (timeoutMs > 3600000) throw new Error(`模型 ${id} 的 timeoutMs 不能超过 3600000（1 小时）`)
   const priority = raw.priority ?? 100
   assertInt(`模型 ${id} 的 priority`, priority, 1)
   const endpoint = typeof raw.endpoint === 'string' ? raw.endpoint.trim() : ''
@@ -106,7 +107,9 @@ export function normalizeSource(input = {}, seen = new Set()) {
   const tool = typeof raw.tool === 'string' ? raw.tool.trim().slice(0, 120) : ''
   if (type === 'plugin' && !tool) throw new Error('插件生图来源必须填写工具名（tool）')
   const timeoutMs = raw.timeoutMs ?? SOURCE_TIMEOUT_DEFAULT
-  if (!Number.isInteger(timeoutMs) || timeoutMs < 1000) throw new Error('生图来源 timeoutMs 必须是 >= 1000 的整数')
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 3600000) {
+    throw new Error('生图来源 timeoutMs 必须是 1000–3600000 之间的整数')
+  }
   return {
     id,
     type,
@@ -184,12 +187,15 @@ export function createSettingsStore({ dataDir, now = () => new Date() } = {}) {
   function save(next) {
     const seen = new Set()
     const srcSeen = new Set()
+    const sources = (Array.isArray(next.imageSources) ? next.imageSources : []).map((s) => normalizeSource(s, srcSeen))
+    // 与 load() 保持一致：至少保留一个内置来源，避免保存空数组后界面显示「无来源」但实际可用
+    if (!sources.length) sources.push(normalizeSource({ id: 'builtin', type: 'builtin', label: '造形研究院自带 API' }, srcSeen))
     const data = {
       version: 1,
       libraryDir: normalizeLibraryDir(next.libraryDir),
       preferences: normalizePreferences(next.preferences),
       imageModels: (Array.isArray(next.imageModels) ? next.imageModels : []).map((m) => normalizeModel(m, seen)),
-      imageSources: (Array.isArray(next.imageSources) ? next.imageSources : []).map((s) => normalizeSource(s, srcSeen)),
+      imageSources: sources,
       fallback: next.fallback !== false,
       updatedAt: now().toISOString(),
     }

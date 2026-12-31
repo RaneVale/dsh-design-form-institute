@@ -252,7 +252,7 @@ export function evaluateG1(scorecard = {}, context = {}) {
   const evidence = Array.isArray(scorecard.evidence) ? scorecard.evidence : []
   const redIssues = issues.filter((i) => i.level === 'red' || i.verdict === 'red')
   const yellowIssues = issues.filter((i) => i.level === 'yellow' || i.verdict === 'yellow')
-  const missingDomains = G1_DOMAINS.filter((d) => scores[d] === undefined)
+  const missingDomains = G1_DOMAINS.filter((d) => scores[d] == null)
   const reasons = []
 
   if (redIssues.length) reasons.push(`存在 ${redIssues.length} 项红灯问题：${redIssues.map((i) => i.title || i.id).join('、')}`)
