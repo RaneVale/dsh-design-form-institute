@@ -82,7 +82,8 @@ check(!/require\(['"](?!react['"])/.test(clientJs), 'client/client.js 只允许 
 const FLOOR = '0.3.0-rc.1'
 const COMPAT_MATRIX = {
   '0.2.2': false, '0.3.0-alpha.1': false, '0.3.0-rc.0': false, '0.3.0-rc.1': true,
-  '0.3.0-rc.3': true, '0.3.0': true, '0.3.9': true, '0.4.0': true, '1.0.0': true,
+  '0.3.0-rc.3': true, '0.3.0': true, '0.3.9': true,
+  '0.4.0-rc.1': true, '0.4.0-rc.2': true, '0.4.0': true, '0.4.1-alpha.1': true, '1.0.0': true,
 }
 for (const [v, expected] of Object.entries(COMPAT_MATRIX)) {
   check(satisfiesMin(v, pkg.engines?.dsh) === expected, `DSH 兼容性矩阵不符: ${v}`)
@@ -126,10 +127,23 @@ for (const required of [
   '@deepseek-ai/dsh-tool-skill',
   '@deepseek-ai/dsh-tool-ask-user',
   '@deepseek-ai/dsh-tool-subagent',
-  '@deepseek-ai/dsh-tool-workflow',
+  '@deepseek-ai/dsh-tool-subagent-control',
+  'id: tool-subagent-fork',
   'dsh-design-form-institute/package.json',
 ]) {
   check(presetBlock.includes(required), `造形研究院 preset 缺少必需组合项: ${required}`)
+}
+for (const obsolete of [
+  '@deepseek-ai/dsh-workflow-ptc',
+  '@deepseek-ai/dsh-tool-workflow',
+  '@deepseek-ai/dsh-client-ui-workflow-run',
+  '@deepseek-ai/dsh-tool-ralph',
+  '@deepseek-ai/dsh-agent-tool-presentation',
+  'workflowEngine:',
+]) {
+  check(!patch.includes(obsolete), `cordis.patch.yml 不得引用 DSH 0.4 已移除项: ${obsolete}`)
+  check(!readFileSync(join(ROOT, 'presets', 'product-design.cordis.yml'), 'utf8').includes(obsolete),
+    `presets/product-design.cordis.yml 不得引用 DSH 0.4 已移除项: ${obsolete}`)
 }
 const personaSection = presetBlock.slice(presetBlock.indexOf('id: persona'), presetBlock.indexOf('id: agent-instructions'))
 for (const keyword of ['S0', 'S9', 'pd_*', '门 A', '门 B', '门 C', 'provider']) {

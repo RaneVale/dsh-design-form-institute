@@ -4,7 +4,7 @@
 
 - 已安装 DSH CLI（`dsh`）与 Node.js ≥ 18；
 - 已有一个可启动的 profile（默认 `web`、`headless`，或自建 `demo`）；
-- **DSH 版本：`>=0.3.0-rc.1`（即 0.3.0 及以上，含 0.3.0-rc.1 预发布版，无上限）**。插件 `version: 2.2.0` 是插件自身版本；`engines.dsh` 只声明兼容下限，按最新版 DSH 规范设计且向下兼容 0.3.0-rc.1。安装后在插件管理 / 设置页显示中文名 **「造形研究院」**（由 `locale/zh.json` 的 `meta.title` 提供；英文界面显示 `dsh-Design Form Institute`）。
+- **DSH 版本：`>=0.3.0-rc.1`（即 0.3.0 及以上，含 0.4.x 与 0.3.0-rc.1 预发布版，无上限）**。插件 `version: 2.3.0` 是插件自身版本；`engines.dsh` 只声明兼容下限，按 DSH 0.4 规范设计且向下兼容 0.3.0-rc.1。安装后在插件管理 / 设置页显示中文名 **「造形研究院」**（由 `locale/zh.json` 的 `meta.title` 提供；英文界面显示 `dsh-Design Form Institute`）。
 
 查看现有 profile 与配置层：
 
@@ -59,8 +59,8 @@ dsh --profile web
 ## 方式三：tarball 离线安装
 
 ```sh
-npm pack                                         # 生成 dsh-design-form-institute-2.2.0.tgz
-dsh plugin --profile web add ./dsh-design-form-institute-2.2.0.tgz
+npm pack                                         # 生成 dsh-design-form-institute-2.3.0.tgz
+dsh plugin --profile web add ./dsh-design-form-institute-2.3.0.tgz
 ```
 
 ## 方式四：DSH Desktop 的 `desktop` profile
@@ -117,7 +117,8 @@ dsh plugin --profile web remove dsh-design-form-institute
 | `pd_image_generate` 返回 `SOURCE_NOT_CONFIGURED` / `PROVIDER_NOT_CONFIGURED` | 到「设置 → 生图来源与优先级」添加一个已安装插件的生图工具，或按上文配置自带 provider 与 `apiKeyEnv` 环境变量；未配置时插件不会伪造图片 |
 | `pd_vlm_analyze` 返回 `PROVIDER_NOT_CONFIGURED` | 评审官必须能看图（§10.4），请配置支持图像输入的 VLM provider |
 | `ask_user_question` 不可用 | 该工具由 DSH 核心 `dsh-tool-ask-user` 提供；检查 preset 是否挂载；且只有根 agent 可调用，子代理调用会被 DSH 拒绝 |
-| `workflow` 工具不可用 | 检查 `dsh --profile <name> --dump-config` 是否有 `workflow-engine` 与 `tool-workflow`；参照 `presets/product-design.cordis.yml` 补齐 |
+| 升级 DSH 0.4 后「造形研究院」预设加载失败 / 新建会话报错 | DSH 0.4 已移除 `workflow` / `Ralph` 工具与 `workflowEngine` 隔离；请升级本插件到 `2.3.0` 及以上（已移除失效预设行），重启 DSH 或刷新设置页后重试 |
+| `subagent` 工具不可用 | 检查 `dsh --profile <name> --dump-config` 是否有 `tool-subagent`；参照 `presets/product-design.cordis.yml` 补齐（DSH 0.4 起子任务委派统一用 subagent） |
 | dshmarket 不显示更新 | 确认安装来源是 `github:RaneVale/dsh-design-form-institute`（无 `#commit` 锁定），不是 `./` 本地路径或 tarball；清理市场的更新检测缓存（30 分钟 TTL）后重试 |
 | 设置 → Agent 预设里没有「造形研究院」预设 | 确认 `cordis.patch.yml` 的第二行 `preset-design-form-institute` 已加载（`dsh --profile <name> --dump-config` 应看到 `# == preset-design-form-institute`）；刷新设置页；新建会话才能选用新预设 |
 | 左侧栏没有「造形研究院」工作台入口 | 确认 DSH 为 0.3.0 及以上、`package.json` 里有 `dsh.client.platform: "web"` 与 `exports["./client"]`，且 `client/` 已随包安装；刷新页面或重启 DSH；插件管理里确认插件已启用 |

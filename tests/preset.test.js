@@ -23,19 +23,32 @@ test('cordis.patch.yml 插入两行：bundle + 造形研究院 preset', () => {
   assert.match(presetBlock, /order:\s*\d+/)
 })
 
-test('专家模式预设继承标准模式能力并挂载本插件技能', () => {
+test('专家模式预设继承 DSH 0.4 标准模式能力并挂载本插件技能', () => {
   const rows = rowNames(presetBlock)
   for (const required of [
     'persona', 'agent-instructions', 'tool-fs', 'tool-fs-search',
-    'skill-filesystem', 'tool-skill', 'planning', 'compaction', 'delegation',
+    'skill-filesystem', 'tool-skill', 'planning', 'compaction',
+    'tool-subagent-control', 'tool-subagent', 'tool-subagent-fork',
     'tool-ask-user', 'tool-todo', 'tool-web',
   ]) {
     assert.ok(rows.includes(required), `缺少 preset 行: ${required}`)
   }
   assert.match(presetBlock, /@deepseek-ai\/dsh-tool-subagent/)
-  assert.match(presetBlock, /@deepseek-ai\/dsh-tool-workflow/)
   assert.match(presetBlock, /dsh-design-form-institute\/package\.json/)
   assert.match(presetBlock, /@deepseek-ai\/dsh-agent-preset\/package\.json/)
+})
+
+test('不引用 DSH 0.4 已移除的 workflow / Ralph 工具与 workflowEngine 隔离', () => {
+  for (const obsolete of [
+    '@deepseek-ai/dsh-workflow-ptc',
+    '@deepseek-ai/dsh-tool-workflow',
+    '@deepseek-ai/dsh-client-ui-workflow-run',
+    '@deepseek-ai/dsh-tool-ralph',
+    '@deepseek-ai/dsh-agent-tool-presentation',
+    'workflowEngine:',
+  ]) {
+    assert.ok(!patch.includes(obsolete), `cordis.patch.yml 仍引用已移除项: ${obsolete}`)
+  }
 })
 
 test('专家模式 persona 固化 S0–S9 与三道门约束，不含可执行表达式', () => {

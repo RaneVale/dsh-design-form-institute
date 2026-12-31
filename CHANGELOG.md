@@ -26,14 +26,23 @@
 
 | 字段 | 作用 | 本插件取值 |
 |---|---|---|
-| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `2.2.0` |
-| `engines.dsh` | 声明支持的 DSH 运行时 SemVer 范围；不满足时安装/启动拒绝或跳过整层 | `>=0.3.0-rc.1`（0.3.0 及以上，无上限） |
+| `version` | 插件自身发布版本，用于升级、tarball 文件名与 GitHub Release/tag | `2.3.0` |
+| `engines.dsh` | 声明支持的 DSH 运行时 SemVer 范围；不满足时安装/启动拒绝或跳过整层 | `>=0.3.0-rc.1`（0.3.0 及以上，含 0.4.x，无上限） |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 未声明 `engines.dsh` 时才由 DSH 逐项校验；此处不重复约束 | **不声明** |
 | `engines.node` | Node.js 最低版本 | `>=18` |
 
 **版本策略：按最新版 DSH 规范设计，运行时兼容 `0.3.0-rc.1` 及以上全部版本（不设上限）。** 下限写 `>=0.3.0-rc.1` 而不是 `>=0.3.0`，是因为 SemVer 中 `0.3.0-rc.1 < 0.3.0`，写 `>=0.3.0` 会把 0.3.0 的预发布版排除在外。`npm run check` 与 `tests/compatibility.test.js` 会以兼容性矩阵持续校验该下限与无上限策略。
 
 本版本起放弃 `0.2.2` 支持，按 DSH `0.3.0` 的展示元数据规范（`locale/en.json` 锚点 + `locale/zh.json` 中文名 + `icon.svg`）提供中文显示名；不 import `@deepseek-ai/dsh*` 内部实现，不设 `engines.dsh` 上限，因此 DSH 升级不会锁死本插件。
+
+---
+
+## 2.3.0
+
+- **修复 DSH 0.4 兼容（按 DSH 0.4 官方升级指南核对）**：从 `cordis.patch.yml` 的「造形研究院」Agent 预设中删除 DSH 已移除的 `@deepseek-ai/dsh-workflow-ptc`、`@deepseek-ai/dsh-tool-workflow` 与仅供其使用的 `workflowEngine: true` 隔离组，子代理行平铺，与 0.4 标准预设一致；避免 0.4 下 preset 挂载判定 invalid 导致新建会话失败；
+- **跨插件生图发现兼容 0.4 `ToolRegistry`**：`src/image-router.js` 在 `visible()`/`registered()` 之外回退到 0.4 的 `getAll()`/`get()`，工具执行签名 `execute(args, exec)` 与 0.4 保持一致；客户端槽位（`sidebar.panellist` / `main` / `settings.section`）、`webServer.register`、`ctx.systemPrompt.section` 与 `ctx.tools.register` 均经 0.4 源码核对无破坏性变更；未使用 `ctx.on()` 布尔简写或点号关联服务键；
+- `presets/product-design.cordis.yml` 同步移除 workflow 挂载说明，改用 `subagent` 委派；`scripts/check.js` 与测试中新增「不得引用 0.4 已移除项」守卫及 0.4.x 兼容性矩阵，`INSTALL.md` 增加 0.4 升级故障排查项；
+- `engines.dsh` 保持 `>=0.3.0-rc.1`（已覆盖 0.4.x，不设上限），文档同步标注兼容 DSH 0.4；本次属大改动（兼容基线升级到 0.4、预设结构重构）：`2.2.0` → `2.3.0`（第二位 +1，第三位归零，第一位固定不动）。
 
 ---
 

@@ -36,6 +36,25 @@ test('发现已安装插件的生图工具：识别命名与描述，排除本�
   assert.ok(!names.includes('pd_image_generate'))
 })
 
+test('兼容 DSH 0.4 ToolRegistry：仅提供 getAll()/get()，无 visible()/registered()', async () => {
+  const defs = [
+    { name: 'plugin_a_generate_image', description: 'Generate product image', parameters: { properties: { prompt: { type: 'string' } } }, execute: async () => ({ ok: true }) },
+    { name: 'bash', description: 'run shell', parameters: { properties: {} }, execute: async () => null },
+  ]
+  const tools04 = {
+    getAll: () => defs,
+    get: (name) => defs.find((d) => d.name === name) ?? null,
+  }
+  assert.deepEqual(discoverPluginImageTools(tools04).map((t) => t.name), ['plugin_a_generate_image'])
+  const dir = mkdtempSync(join(tmpdir(), 'dfi-04-'))
+  const target = join(dir, 'out.png')
+  const result = await generateViaPluginTool(tools04, { tool: 'plugin_a_generate_image', label: '插件 A', id: 'plugin-a' }, {
+    prompt: '极简台灯', outputPath: target,
+  })
+  assert.equal(result.ok, false)
+  assert.equal(result.error, 'PLUGIN_NO_IMAGE')
+})
+
 test('按目标工具 schema 映射参数，负向词与必填字段处理正确', () => {
   const args = { prompt: '极简台灯', negativePrompt: '杂乱背景', size: '1024x1024', n: 2, seed: 42, outputPath: '/tmp/out.png', aspect: '1:1', resolution: '1K' }
   const openaiLike = {

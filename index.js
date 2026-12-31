@@ -32,7 +32,7 @@ import { registerWebApi } from './src/webapi.js'
 
 export const name = 'dsh-design-form-institute'
 // tools / systemPrompt 为 dsh-base 的核心服务，安全声明为硬依赖；
-// skills / subagents / workflowEngine / userQuestions / webServer 按需可选获取，
+// skills / subagents / userQuestions / webServer 按需可选获取，
 // 保证在 headless / sdk-minimal 等精简 profile 下也能加载。
 export const inject = ['tools', 'systemPrompt']
 

@@ -6,7 +6,7 @@
 
 > **纯 ESM JavaScript · 零构建步骤 · 零第三方运行时依赖** — 从 GitHub 直接安装无需 `allowBuilds` 授权。
 
-**插件版本：`2.2.0`** · **DSH 兼容性：`>=0.3.0-rc.1`（0.3.0 及以上全部版本）** · **显示名称：造形研究院（中文界面）/ dsh-Design Form Institute（英文界面）**
+**插件版本：`2.3.0`** · **DSH 兼容性：`>=0.3.0-rc.1`（含 0.4.x，0.3.0 及以上全部版本）** · **显示名称：造形研究院（中文界面）/ dsh-Design Form Institute（英文界面）**
 
 ---
 
@@ -90,20 +90,25 @@ $DSH_HOME/design-form-institute/settings.json   插件设置（母文件夹路�
 
 ## 版本与 DSH 兼容性
 
-**设计基线：按最新版 DSH 规范设计，运行时兼容 `0.3.0-rc.1` 及以上所有版本（不设上限）。**
+**设计基线：按 DSH 0.4 规范设计，运行时兼容 `0.3.0-rc.1` 及以上所有版本（含 0.4.x，不设上限）。**
 
 | 字段 | 取值 | 说明 |
 |---|---|---|
-| `version` | `2.2.0` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
-| `engines.dsh` | `>=0.3.0-rc.1` | DSH 运行时版本下限；无上限，新版 DSH 自动兼容 |
+| `version` | `2.3.0` | 插件自身 SemVer，与 DSH 版本无关，用于升级、tarball 文件名与 GitHub tag |
+| `engines.dsh` | `>=0.3.0-rc.1` | DSH 运行时版本下限；无上限，覆盖 0.4.x 及后续版本 |
 | `engines.node` | `>=18` | Node.js 最低版本 |
 | `peerDependencies["@deepseek-ai/dsh*"]` | 不声明 | 避免与 `engines.dsh` 形成双重约束 |
 
 **为什么下限写 `>=0.3.0-rc.1` 而不是 `>=0.3.0`？**
-按 SemVer，`0.3.0-rc.1 < 0.3.0`，写 `>=0.3.0` 会把 0.3.0 的预发布版排除在外；`>=0.3.0-rc.1` 同时覆盖 `0.3.0-rc.1`、`0.3.0-rc.3`、`0.3.0` 正式版及所有更高版本。DSH 在 `engines.dsh` 不满足时会跳过整个组合包（列入 `skippedBundles`），除非用户在 `compatibility.json` 做精确版本豁免。
+按 SemVer，`0.3.0-rc.1 < 0.3.0`，写 `>=0.3.0` 会把 0.3.0 的预发布版排除在外；`>=0.3.0-rc.1` 同时覆盖 `0.3.0-rc.1`、`0.3.0-rc.3`、`0.3.0` 正式版、`0.4.0-rc.1`、`0.4.0-rc.2` 及所有更高版本。DSH 在 `engines.dsh` 不满足时会跳过整个组合包（列入 `skippedBundles`），除非用户在 `compatibility.json` 做精确版本豁免。
+
+**DSH 0.4 兼容要点（v2.3.0）**
+- 已从「造形研究院」Agent 预设中移除 DSH 0.4 删除的 `@deepseek-ai/dsh-workflow-ptc`、`@deepseek-ai/dsh-tool-workflow` 与仅供其使用的 `workflowEngine` 隔离组；子代理委派行直接平铺，与 0.4 标准预设一致；
+- 跨插件生图发现同时兼容 0.3 的 `visible()`/`registered()` 与 0.4 `ToolRegistry` 的 `getAll()`/`get()`；
+- 客户端槽位（`sidebar.panellist` / `main` / `settings.section`）、`webServer.register`、`ctx.systemPrompt.section` 与 `ctx.tools.register` 在 0.4 保持稳定，未使用 `ctx.on()` 布尔简写或点号关联服务键。
 
 **兼容性承诺（每次迭代遵守）**
-- 新功能按最新 DSH 官方文档设计，只依赖 `0.3.0` 已提供的稳定核心服务（`ctx.tools.register`、`ctx.systemPrompt.section`、`ctx.on('dispose')`、内置 `ask_user_question` 与 `workflow-engine`）；
+- 新功能按最新 DSH 官方文档设计，只依赖稳定核心服务（`ctx.tools.register`、`ctx.systemPrompt.section`、`ctx.webServer.register`、内置 `ask_user_question` 与 `subagent`）；
 - 不 import `@deepseek-ai/dsh*` 内部实现，不设定 `engines.dsh` 上限，因此 DSH 升级不会锁死本插件；
 - 若未来必须使用更高版本才有的能力，须带降级分支，使 `0.3.0-rc.1` 仍可完整运行；只有确实要放弃 `0.3.0` 时才提高下限，并以插件第二位版本升级 + `CHANGELOG.md` 说明。
 
