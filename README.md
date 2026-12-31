@@ -1,5 +1,7 @@
 # 造形研究院（dsh-Design Form Institute）
 
+**简体中文** · [English](./README.en.md)
+
 **造形研究院（dsh-Design Form Institute）· 产品设计全流程插件 for DeepSeek Harness（DSH）** — 覆盖 S0–S9 全阶段、三道门与双门盲评的自动化设计工作流。
 
 项目发起人只需输入「项目名 + 产品形态 + 意向」，工作流自动完成 **项目审视 → 风格定位 → 方向发散 → 效果图 → 内部双门盲评 → 自动返工 → 方案评审 → 修改定稿 → 交付归档**（S0–S9），发起人仅在 **门 A / 门 B / 门 C** 介入。
@@ -271,3 +273,11 @@ npm pack --dry-run
 ## 许可
 
 MIT
+
+## 文档规范（硬性条件）
+
+1. 插件说明必须同时维护中英文两版：`README.md`（中文）与 `README.en.md`（纯英文）。
+2. 中文是主要语言，`README.md` 为仓库默认首先展示的版本。
+3. 两版顶部必须提供互相切换的链接；进入 `README.en.md` 后只看到英文内容，不混入中文正文。
+4. 两版章节结构、安装 / CLI 命令与校验脚本保持一致，不得只更新其中一版。
+5. 以上由 `npm test` 中的 `tests/bilingual-docs.test.js` 强制校验，违反任意一条即测试失败。
